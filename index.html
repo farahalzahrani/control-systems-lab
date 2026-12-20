@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control Systems Lab</title>
+<meta name="claude:search" content="An interactive website introducing System Dynamics and Control for mechanical engineering students. Visitors set their own values for mechanical, electrical, liquid-level, hydraulic and pneumatic systems, use analysis tools (Laplace, block diagrams, state space, time response, Routh-Hurwitz, steady-state error, PID, root locus) and play with animated prototypes such as an active car suspension and a ball and beam. Every page shows the matching MATLAB code. Blue design, works on phone, tablet and laptop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#home" aria-label="Control Systems Lab home">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M6 24 C12 24 13 10 20 10 S27 30 34 16" fill="none" stroke="#5fd3ff" stroke-width="3" stroke-linecap="round"/></svg>
+      <span>Control Systems Lab</span>
+    </a>
+    <nav class="main-nav" aria-label="Sections">
+      <a href="#home" data-sec="home">Home</a>
+      <a href="#lab-translational" data-sec="lab">System Lab</a>
+      <a href="#tool-laplace" data-sec="tool">Analysis Tools</a>
+      <a href="#proto-suspension" data-sec="proto">Prototypes</a>
+    </nav>
+  </div>
+</header>
+<div class="shell">
+  <aside class="side" id="side" aria-label="Pages in this section"></aside>
+  <main id="main" tabindex="-1"><p class="loading">Loading the lab…</p></main>
+</div>
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-about">
+      <p class="foot-name">Control Systems Lab</p>
+      <p>An interactive companion to MENG-366 System Dynamics and Control, King Abdulaziz University.</p>
+    </div>
+    <div class="foot-author">
+      <span class="by">Designed and built by <b>Farah Alzahrani</b></span>
+      <a class="li" href="https://www.linkedin.com/in/Farah-Alzahranii" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.75h4V21H3zM9.5 9.75h3.8v1.6h.06c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.77 2.6 4.77 6V21h-4v-5c0-1.2-.02-2.73-1.66-2.73-1.67 0-1.92 1.3-1.92 2.64V21h-4z"/></svg>
+        <span>LinkedIn</span>
+      </a>
+    </div>
+  </div>
+  <div class="foot-copy">© <span id="yr">2026</span> Farah Alzahrani. All rights reserved.</div>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" defer></script>
+<script src="core.js" defer></script>
+<script src="lab.js" defer></script>
+<script src="tools.js" defer></script>
+<script src="protos.js" defer></script>
+<script src="app.js" defer></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
