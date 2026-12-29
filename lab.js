@@ -16,12 +16,12 @@ function pageHTML(o) {
 }
 const stageHTML = (id, vb = '0 0 600 260', label = 'Animation of the system') =>
   `<div class="stage"><svg class="anim" id="${id}" viewBox="${vb}" role="img" aria-label="${label}"></svg>
-   <div class="bar"><button type="button" class="btn ghost" id="${id}-play">Pause</button><label class="speed"><span class="sl">Speed</span><svg class="tor" viewBox="0 0 28 18" aria-hidden="true"><path d="M5 12 Q6 3 14 3 Q22 3 23 12 Z"/><path d="M9 6.5 L14 4.5 L19 6.5 M9 6.5 L9 12 M19 6.5 L19 12 M14 4.5 L14 12 M6 9 L22 9" class="sh"/><ellipse cx="25" cy="10.5" rx="2.6" ry="2.1"/><rect x="7" y="12" width="3" height="4" rx="1.2"/><rect x="17.5" y="12" width="3" height="4" rx="1.2"/><path d="M5 11.5 L1.5 13 L5 13 Z"/></svg><input type="range" min="-2" max="2" step="0.05" value="0" aria-label="Animation speed"><svg class="tor" viewBox="0 0 28 18" aria-hidden="true"><ellipse cx="12" cy="12" rx="8" ry="5"/><circle cx="21" cy="8.5" r="3.6"/><path d="M20.5 6 Q19 0.5 17.5 1 Q16.8 2 19.3 6.5 Z"/><path d="M22.5 5.8 Q23.5 0.3 25 0.8 Q25.6 2 23.8 6.4 Z"/><circle cx="4" cy="10.5" r="2.2"/><path d="M15 15.5 L20 16.5 L19 17.6 L14 17 Z"/><path d="M6 15 L9 17.5 L5 17.6 Z"/></svg><output>1×</output></label><span class="t" id="${id}-t"></span></div></div>`;
+   <div class="bar"><div class="ctrlbar"><button type="button" class="ib play" id="${id}-play" aria-label="Pause"></button><button type="button" class="ib replay" id="${id}-replay" aria-label="Replay from the start" title="Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.6h4.6"/></svg></button><span class="sep"></span><label class="speed" title="Animation speed"><svg class="tor" viewBox="0 0 28 18" aria-hidden="true"><path d="M5 12 Q6 3 14 3 Q22 3 23 12 Z"/><path d="M9 6.5 L14 4.5 L19 6.5 M9 6.5 L9 12 M19 6.5 L19 12 M14 4.5 L14 12 M6 9 L22 9" class="sh"/><ellipse cx="25" cy="10.5" rx="2.6" ry="2.1"/><rect x="7" y="12" width="3" height="4" rx="1.2"/><rect x="17.5" y="12" width="3" height="4" rx="1.2"/><path d="M5 11.5 L1.5 13 L5 13 Z"/></svg><input type="range" min="-2" max="2" step="0.05" value="0" aria-label="Animation speed"><svg class="tor" viewBox="0 0 28 18" aria-hidden="true"><ellipse cx="12" cy="12" rx="8" ry="5"/><circle cx="21" cy="8.5" r="3.6"/><path d="M20.5 6 Q19 0.5 17.5 1 Q16.8 2 19.3 6.5 Z"/><path d="M22.5 5.8 Q23.5 0.3 25 0.8 Q25.6 2 23.8 6.4 Z"/><circle cx="4" cy="10.5" r="2.2"/><path d="M15 15.5 L20 16.5 L19 17.6 L14 17 Z"/><path d="M6 15 L9 17.5 L5 17.6 Z"/></svg><output>1×</output></label></div><span class="t" id="${id}-t"></span></div></div>`;
 const chartHTML = (id, title) => `<div class="chartbox"><h3>${title}</h3><div class="chart" id="${id}"></div></div>`;
 const eqCard = (title, texs, note = '') => `<div class="eq"><h3>${title}</h3>${[].concat(texs).filter(Boolean).map(t => `<div class="m" data-tex="${esc(t)}"></div>`).join('')}${note ? `<p>${note}</p>` : ''}</div>`;
 const itx = s => `<span data-tex="${esc(s)}" data-inline="1"></span>`; /* inline formula inside prose */
 function renderTex(root) { $$('[data-tex]', root).forEach(e => tex(e, e.dataset.tex, e.dataset.inline !== '1')); }
-function setEqs(html) { const e = $('#eqs'); if (e) { e.innerHTML = html; renderTex(e); } }
+function setEqs(html) { const e = $('#eqs'); if (e) { e.innerHTML = html + (typeof learnHTML === 'function' ? learnHTML(LEARN_KEY) : ''); renderTex(e); } }
 const inputSeg = (v = 'step', opts = [['step', 'Step'], ['impulse', 'Impulse'], ['ramp', 'Ramp']]) => seg({ id: 'inp', label: 'Input signal', value: v, options: opts });
 const showModes = (root, mode) => $$('[data-modes]', root).forEach(e => { e.style.display = e.dataset.modes.split(' ').includes(mode) ? '' : 'none'; });
 const grp = (modes, html) => `<div data-modes="${modes}" style="display:contents">${html}</div>`;
@@ -115,6 +115,17 @@ const DK = {
     const yy = cy - (h / 2 - 8) * Math.sin(ang), front = Math.cos(ang) >= 0;
     return `<rect x="${x}" y="${cy - h / 2}" width="${w}" height="${h}" rx="3" class="ms"/><circle cx="${x + w / 2}" cy="${yy}" r="5" class="dot${front ? '' : ' back'}"/>` + DK.text(x + w / 2, cy - h / 2 - 8, label, 'tx ital');
   },
+  dial(cx, cy, r, ang, label) { /* end view of a disc: the spoke turns by the angle, the dashed tick is θ = 0 */
+    const a = -Math.PI / 2 + ang, ex = cx + r * Math.cos(a), ey = cy + r * Math.sin(a);
+    const big = Math.abs(ang) > Math.PI ? 1 : 0, sw = ang >= 0 ? 1 : 0, ar = r * 0.62;
+    const ax = cx + ar * Math.cos(a), ay = cy + ar * Math.sin(a);
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" class="ms"/>` +
+      `<line x1="${cx}" y1="${cy - r - 6}" x2="${cx}" y2="${cy - r + 8}" class="lnt" stroke-dasharray="3 2"/>` +
+      (Math.abs(ang) > 0.02 ? `<path d="M${cx} ${cy - ar} A${ar} ${ar} 0 ${big} ${sw} ${ax} ${ay}" fill="none" stroke="var(--accent,#1e63c4)" stroke-width="2.2" opacity=".55"/>` : '') +
+      `<line x1="${cx}" y1="${cy}" x2="${ex}" y2="${ey}" stroke="var(--accent,#1e63c4)" stroke-width="3.2" stroke-linecap="round"/>` +
+      `<circle cx="${ex}" cy="${ey}" r="4.5" fill="var(--accent,#1e63c4)"/><circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--ink,#13203b)"/>` +
+      (label ? DK.text(cx + r + 10, cy + 5, label, 'txs', 'start') : '');
+  },
   torsion(x1, x2, y, ang) { /* torsion spring/shaft that twists */
     let d = `M${x1} ${y}`; const n = 10;
     for (let i = 1; i <= n; i++) d += `L${x1 + (x2 - x1) * i / n} ${y + (i % 2 ? 7 : -7) * Math.cos(ang * i / n)}`;
@@ -129,6 +140,7 @@ function labFamily(def) {
     id: def.id, sec: 'lab', group: 'Systems', title: def.title, icon: def.icon, types: def.types,
     render(main, typeId) {
       const type = def.types.find(t => t.id === typeId) || def.types[0];
+      LEARN_KEY = `${def.id}-${type.id}`;
       const dv = Object.fromEntries((type.params || []).filter(p => p.id).map(p => [p.id, p.value]));
       const thumbs = def.types.map(t => {
         const pv = Object.fromEntries((t.params || []).filter(p => p.id).map(p => [p.id, p.value]));
@@ -171,11 +183,11 @@ function labFamily(def) {
         setEqs(m.eqs);
         setMatlab('mcode', m.mat + (m.matInput === false ? '' : '\n% Response to the input you chose\n' + matInput(inp, m.matSys || 'G', amp, tEnd) + (m.matExtra || '')));
         const share = type.share !== false;
-        const allMax = Math.max(1e-12, ...sims.flatMap(s => s.y.map(Math.abs)), ...(type.shareInput !== false ? uArr.map(Math.abs) : []));
+        const allMax = Math.max(1e-12, ...sims.flatMap(s => s.y.map(Math.abs)), ...(type.shareInput === true ? uArr.map(Math.abs) : []));
         const maxes = sims.map(s => share ? allMax : Math.max(1e-12, ...s.y.map(Math.abs)));
-        const uMax = share && type.shareInput !== false ? allMax : Math.max(1e-12, ...uArr.map(Math.abs));
+        const uMax = share && type.shareInput === true ? allMax : Math.max(1e-12, ...uArr.map(Math.abs));
         D = { sims, uArr, maxes, uMax, v, m, t };
-        $('#anim-play').style.display = m.static ? 'none' : ''; $('.stage .speed').style.display = m.static ? 'none' : '';
+        $('.stage .ctrlbar').style.display = m.static ? 'none' : '';
         if (m.static) { player.stop(); draw(0); $('#anim-t').textContent = ''; } else player.load(t);
       };
       function draw(i) {
@@ -265,7 +277,7 @@ sys = ss(A, B, C, D);
     },
   },
   {
-    id: 'base', name: 'Base-excited mass–spring–damper', ref: 'Examples 2, 8', vb: '0 0 600 230',
+    id: 'base', shareInput: true, name: 'Base-excited mass–spring–damper', ref: 'Examples 2, 8', vb: '0 0 600 230',
     intro: 'Here the input is a displacement, not a force: the left support (a massless cart) is moved by u(t), and the spring and damper drag the mass after it. The transfer function has a zero: ' + itx('\\dfrac{X(s)}{U(s)} = \\dfrac{bs + k}{ms^2 + bs + k}') + '.',
     params: [P_('m', 'Mass m', 'kg', 0.1, 100, 10, true), P_('b', 'Damping b', 'N·s/m', 0, 500, 30), P_('k', 'Stiffness k', 'N/m', 1, 5000, 1500, true)],
     amp: { label: 'Support movement', unit: 'm', min: 0.001, max: 1, value: 0.1 },
@@ -297,7 +309,7 @@ sys = ss(A, B, C, D);
     },
   },
   {
-    id: 'series', name: 'Maxwell model (spring–damper in series)', ref: 'Example 6', vb: '0 0 600 280',
+    id: 'series', shareInput: true, name: 'Maxwell model (spring–damper in series)', ref: 'Example 6', vb: '0 0 600 280',
     intro: 'A massless point A joins a spring (top) and a damper (bottom). The top is moved by yᵢ; with no mass the forces must balance at every instant, so the output y₀ follows with a first-order lag of time constant ' + itx('\\tau = \\dfrac{b}{k}') + '.',
     params: [P_('b', 'Damping b', 'N·s/m', 0.1, 200, 20, true), P_('k', 'Stiffness k', 'N/m', 1, 2000, 100, true)],
     amp: { label: 'Input movement yᵢ', unit: 'm', min: 0.001, max: 1, value: 0.1 },
@@ -403,7 +415,7 @@ sys = ss(A, B, C, D);
     },
   },
   {
-    id: 'quarter', name: 'Quarter-car suspension model', ref: 'Example 4', vb: '0 0 600 300',
+    id: 'quarter', shareInput: true, name: 'Quarter-car suspension model', ref: 'Example 4', vb: '0 0 600 300',
     intro: 'A quarter of a car: the body M₁ rides on the suspension (K₁, B₁) above the wheel M₂, and the tyre (K₂, B₂) sits on the road. The input is the road height xᵣ and the output the body motion x₁. For a full active version with a controller, see the Prototypes section.',
     params: [P_('m1', 'Body mass M₁', 'kg', 50, 800, 250, true), P_('m2', 'Wheel mass M₂', 'kg', 10, 100, 40, true), P_('k1', 'Suspension spring K₁', 'N/m', 2000, 80000, 16000, true), P_('b1', 'Shock absorber B₁', 'N·s/m', 50, 8000, 1000, true), P_('k2', 'Tyre stiffness K₂', 'N/m', 20000, 500000, 160000, true), P_('b2', 'Tyre damping B₂', 'N·s/m', 0, 500, 0)],
     amp: { label: 'Road step height', unit: 'm', min: 0.005, max: 0.2, value: 0.05 },
@@ -441,7 +453,7 @@ G2 = minreal((M1*s^2 + B1*s + K1)*(B2*s + K2)/Delta) % X2(s)/Xr(s), wheel
     },
   },
   {
-    id: 'rotor', name: 'Torsional mass–spring–damper', ref: 'Example 10', vb: '0 0 600 230',
+    id: 'rotor', name: 'Torsional mass–spring–damper', ref: 'Example 10', vb: '0 0 600 300',
     intro: 'A disc of inertia J on a shaft fixed to the wall: the shaft twists like a torsional spring K and the bearing adds viscous damping B. A torque T(t) turns the disc by θ. Newton’s law for rotation, ΣT = Jα, gives the same form as the mass–spring–damper.',
     params: [P_('J', 'Inertia J', 'kg·m²', 0.01, 10, 1, true), P_('B', 'Damping B', 'N·m·s/rad', 0, 20, 1), P_('K', 'Stiffness K', 'N·m/rad', 0.1, 100, 10, true)],
     amp: { label: 'Torque size', unit: 'N·m', min: 0.01, max: 50, value: 5 },
@@ -468,11 +480,12 @@ sys = ss(A, Bm, Cm, 0);
       g += DK.line(360, y, 420, y, 'ln') + DK.arrow(420, y, 480, y, 'T');
       g += `<path d="M395 ${y - 40} A28 40 0 1 1 395 ${y + 40}" class="lnt arr"/>` + DK.text(400, y + 64, 'θ', 'tx ital');
       if (!s.thumb) g += DK.text(20, 28, `θ = ${fmt(s.y[0], 3)} rad`, 'txi', 'start');
+      if (!s.thumb) g += DK.dial(345, 255, 34, th, 'end view of J');
       return g;
     },
   },
   {
-    id: 'rot2', name: 'Two-DOF torsional system', ref: 'Example 11', vb: '0 0 600 230',
+    id: 'rot2', name: 'Two-DOF torsional system', ref: 'Example 11', vb: '0 0 600 300',
     intro: 'Two inertias in a row: J₁ is tied to the wall by K₁, B₁, and to J₂ by K₂, B₂. The torque T drives J₂. Like the two-DOF translational system, each disc gives one equation and the pair is solved together.',
     params: [P_('J1', 'Inertia J₁', 'kg·m²', 0.01, 10, 1, true), P_('J2', 'Inertia J₂', 'kg·m²', 0.01, 10, 0.5, true), P_('K1', 'Stiffness K₁', 'N·m/rad', 0.1, 100, 10, true), P_('B1', 'Damping B₁', 'N·m·s', 0, 10, 0.5), P_('K2', 'Stiffness K₂', 'N·m/rad', 0.1, 100, 5, true), P_('B2', 'Damping B₂', 'N·m·s', 0, 10, 0.3)],
     amp: { label: 'Torque size', unit: 'N·m', min: 0.01, max: 50, value: 2 },
@@ -501,6 +514,7 @@ G2 = (J1*s^2 + (B1+B2)*s + K1 + K2)/Delta   % Theta2(s)/T(s)
       g += DK.line(426, y, 470, y) + DK.arrow(470, y, 530, y, 'T');
       g += DK.text(243, y + 88, 'θ₁', 'tx ital') + DK.text(413, y + 88, 'θ₂', 'tx ital');
       if (!s.thumb) g += DK.text(20, 28, `θ₁ = ${fmt(s.y[0], 3)} rad   θ₂ = ${fmt(s.y[1], 3)} rad`, 'txi', 'start');
+      if (!s.thumb) g += DK.dial(243, 255, 30, t1) + DK.dial(413, 255, 30, t2) + DK.text(470, 260, 'end views', 'txs', 'start');
       return g;
     },
   },
@@ -1347,7 +1361,7 @@ const pneuType = (id, name, ref, kind, intro) => ({
   id, name, ref, vb: '0 0 600 260', intro,
   params: [P_('a', 'Flapper arm a', 'm', 0.01, 0.5, 0.05, true), P_('bb', 'Flapper arm b', 'm', 0.01, 0.5, 0.1, true), P_('ks', 'Bellows spring k<sub>s</sub>', 'N/m', 100, 1e5, 5000, true), P_('Ab', 'Bellows area A', 'm²', 1e-4, 1e-2, 1e-3, true)]
     .concat(kind === 'PD' || kind === 'PI' ? [P_('RC', 'Restriction time constant RC', 's', 0.05, 20, 2, true)] : kind === 'PID' ? [P_('Ti', 'Integral time R<sub>i</sub>C', 's', 0.1, 30, 5, true), P_('Td', 'Derivative time R<sub>d</sub>C', 's', 0.01, 10, 0.5, true)] : []),
-  amp: { label: 'Error input e', unit: 'm', min: 1e-5, max: 0.01, value: 0.001 }, inputs: [['step', 'Step'], ['ramp', 'Ramp']], inputDefault: kind === 'PD' || kind === 'PID' ? 'ramp' : 'step', shareInput: false,
+  amp: { label: 'Error input e', unit: 'm', min: 1e-5, max: 0.01, value: 0.001 }, inputs: [['step', 'Step'], ['ramp', 'Ramp']], inputDefault: kind === 'PI' ? 'step' : 'ramp', shareInput: false,
   model(v, inp, amp) {
     const Kp = v.bb * v.ks / (v.a * v.Ab);
     let Ti = Infinity, Td = 0;

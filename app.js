@@ -188,6 +188,7 @@ function route() {
   document.title = page.id === 'home' ? 'Control Systems Lab' : `${page.title} · ${SEC_TITLES[page.sec]} · Control Systems Lab`;
   const main = $('#main');
   const same = lastPage === page.id, y = scrollY;
+  LEARN_KEY = page.id;
   try { page.render(main, sub); }
   catch (e) { main.innerHTML = `<p class="err">This page hit an error: ${esc(e.message)}</p>`; console.error(e); }
   window.scrollTo({ top: same ? y : 0 });

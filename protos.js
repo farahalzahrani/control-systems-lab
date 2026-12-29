@@ -37,7 +37,7 @@ PAGES.push({
   id: 'proto-suspension', sec: 'proto', group: 'Project ideas', title: 'Active car suspension', icon: 'car',
   render(main) {
     main.innerHTML = pageHTML({
-      ...protoHead('Mechanical + control', 'Active car suspension', 'A quarter-car model: the body mass sits on a spring and damper above the wheel, and the tyre is a stiff spring on the road. An actuator between wheel and body adds a force u from a PID controller that tries to keep the body still while the wheel follows the bump. The dashed outline is the same car with a passive suspension.'),
+      ...protoHead('Mechanical + control', 'Active car suspension', 'A quarter-car model: the body mass sits on a spring and damper above the wheel, and the tyre is a stiff spring on the road. An actuator between wheel and body adds a force u from a PID controller that tries to keep the body still while the wheel follows the bump. The gauge on the right compares the body height with the same car on a passive suspension.'),
       controls: `<h3>Car</h3>
         ${slider({ id: 'ms', label: 'Body mass m<sub>s</sub> (¼ car)', unit: 'kg', min: 100, max: 600, value: 250 })}
         ${slider({ id: 'mu', label: 'Wheel mass m<sub>u</sub>', unit: 'kg', min: 15, max: 80, value: 40 })}
@@ -45,8 +45,9 @@ PAGES.push({
         ${slider({ id: 'bs', label: 'Shock absorber b<sub>s</sub>', unit: 'N·s/m', min: 100, max: 6000, value: 1000, log: true })}
         ${slider({ id: 'kt', label: 'Tyre stiffness k<sub>t</sub>', unit: 'N/m', min: 50000, max: 400000, value: 160000, log: true })}
         <h3 class="full" style="margin-top:6px">Road</h3>
-        ${select({ id: 'road', label: 'Road profile', value: 'bump', options: [['bump', 'Speed bump'], ['step', 'Curb (step up)'], ['rough', 'Rough road']] })}
-        ${slider({ id: 'h', label: 'Bump height', unit: 'm', min: 0.01, max: 0.15, value: 0.08 })}
+        ${select({ id: 'road', label: 'Road profile', value: 'bumps', options: [['bump', 'Single speed bump'], ['bumps', 'Series of speed bumps'], ['pothole', 'Pothole'], ['mixed', 'Bumps and potholes'], ['step', 'Step up (driving onto a raised road)'], ['rough', 'Rough road']] })}
+        ${slider({ id: 'h', label: 'Bump height / pothole depth', unit: 'm', min: 0.01, max: 0.15, value: 0.06 })}
+        ${grp('bumps mixed', slider({ id: 'nb', label: 'Number of bumps', unit: '', min: 2, max: 8, value: 4, step: 1 }) + slider({ id: 'gap', label: 'Distance between bumps', unit: 'm', min: 3, max: 25, value: 8 }))}
         ${slider({ id: 'v', label: 'Car speed', unit: 'km/h', min: 5, max: 80, value: 20 })}
         <h3 class="full" style="margin-top:6px">Active controller on body motion</h3>
         ${slider({ id: 'Kp', label: 'K<sub>p</sub>', unit: 'N/m', min: 0, max: 60000, value: 0 })}
@@ -59,13 +60,16 @@ PAGES.push({
     let D = null;
     const update = () => {
       const ms = num('ms'), mu = num('mu'), ks = num('ks'), bs = num('bs'), kt = num('kt');
-      const road = sel('road'), h = num('h'), v = num('v') / 3.6;
+      const road = sel('road'), h = num('h'), v = num('v') / 3.6; showModes(main, road);
+      const nb = ['bumps', 'mixed'].includes(road) ? Math.round(num('nb')) : 1, gap = num('gap');
+      // each event: start time and signed height (+ bump, − pothole)
+      const evs = Array.from({ length: nb }, (_, k) => [0.5 + k * gap / v, road === 'pothole' ? -h : road === 'mixed' && k % 2 ? -h : h]);
       const Kp = num('Kp'), Ki = num('Ki'), Kd = num('Kd'), lim = $('#sat').checked ? num('umax') : Infinity;
       const t0 = 0.5, Lb = 2.0, d = Lb / v;
-      const zr = t => road === 'bump' ? (t > t0 && t < t0 + d ? h * Math.sin(Math.PI * (t - t0) / d) : 0)
+      const zr = t => ['bump', 'bumps', 'pothole', 'mixed'].includes(road) ? evs.reduce((z, [ts, hk]) => z + (t > ts && t < ts + d ? hk * Math.sin(Math.PI * (t - ts) / d) : 0), 0)
         : road === 'step' ? (t > t0 ? h : 0)
         : h * 0.5 * (Math.sin(2 * Math.PI * 1.1 * v / 5 * t) + 0.6 * Math.sin(2 * Math.PI * 2.7 * v / 5 * t + 1) + 0.4 * Math.sin(2 * Math.PI * 0.45 * v / 5 * t + 2));
-      const tEnd = road === 'rough' ? 6 : Math.max(4, t0 + d + 3);
+      const tEnd = road === 'rough' ? 6 : Math.min(30, Math.max(4, evs[evs.length - 1][0] + d + 3));
       const f = (t, x, u) => {
         const fs = ks * (x[0] - x[2]) + bs * (x[1] - x[3]);
         return [x[1], (-fs + u) / ms, x[3], (fs - kt * (x[2] - zr(t)) - u) / mu, x[0]];
@@ -83,7 +87,10 @@ PAGES.push({
       const pkP = peakOf(Ps.zs.map((z, i) => road === 'step' ? z - h : z)), pkA = peakOf(A.zs.map((z, i) => road === 'step' ? z - h : z));
       $('#mets').innerHTML = metrics([['Peak body accel. (passive)', fmt(peakOf(aP), 3) + ' m/s²'], ['Peak body accel. (active)', fmt(peakOf(aA), 3) + ' m/s²', `${fmt((1 - peakOf(aA) / peakOf(aP)) * 100, 3)} % less`], ['Max actuator force', fmt(peakOf(A.u), 4) + ' N'], ['Max suspension travel', fmt(peakOf(A.zs.map((z, i) => z - A.zu[i])) * 100, 3) + ' cm']]);
       const Am = [[0, 1, 0, 0], [-ks / ms, -bs / ms, ks / ms, bs / ms], [0, 0, 0, 1], [ks / mu, bs / mu, -(ks + kt) / mu, -bs / mu]];
-      setEqs(eqCard('Equations of motion', [`m_s\\ddot z_s = -k_s(z_s - z_u) - b_s(\\dot z_s - \\dot z_u) + u`, `m_u\\ddot z_u = k_s(z_s - z_u) + b_s(\\dot z_s - \\dot z_u) - k_t(z_u - z_r) - u`]) +
+      setEqs(`<div class="eq"><h3>Passive vs active suspension</h3>
+          <p><b>Passive:</b> only a spring and a damper sit between the wheel and the body. Their values are fixed when the car is built, so the suspension cannot react to the road; the actuator force is zero (u = 0). A soft setting is comfortable but lets the body float; a stiff one holds the body but passes every bump to the passengers.</p>
+          <p><b>Active:</b> an actuator (hydraulic or electric) is added beside the spring and damper. A sensor measures the body motion and a PID controller computes the force u that pushes the body back toward level, so the body stays calmer while the wheel still follows the road. This is a closed-loop control system; the passive car is the same system with the loop open.</p>
+          <p>In the drawing, the red arrow is the actuator force and the gauge compares the two body heights. The charts and the cards above compare peak body acceleration, which is what passengers feel.</p></div>` + eqCard('Equations of motion', [`m_s\\ddot z_s = -k_s(z_s - z_u) - b_s(\\dot z_s - \\dot z_u) + u`, `m_u\\ddot z_u = k_s(z_s - z_u) + b_s(\\dot z_s - \\dot z_u) - k_t(z_u - z_r) - u`]) +
         eqCard('State space: states z<sub>s</sub>, ż<sub>s</sub>, z<sub>u</sub>, ż<sub>u</sub>; inputs u and z<sub>r</sub>', `\\dot{\\mathbf x} = ${matTex(Am)}\\mathbf x + ${matTex([[0, 0], [1 / ms, 0], [0, 0], [-1 / mu, kt / mu]])}\\begin{bmatrix}u\\\\z_r\\end{bmatrix}`) +
         eqCard('Controller', `u = -\\left(K_p z_s + K_i\\!\\int z_s\\,dt + K_d\\dot z_s\\right)`, 'With only K<sub>d</sub> the actuator acts like a damper connected to a fixed “sky”: it resists body velocity without stiffening the ride. Raise K<sub>p</sub> to hold the body level, at the cost of larger forces.') +
         `<div class="note">Same model as Homework 2, Question 2 (simplified automobile suspension). Passive suspension: u = 0.</div>`);
@@ -103,15 +110,16 @@ Gr = G(1,2);                            % Zs(s)/Zr(s)  (passive car)
 Kp = ${fmtM(Kp)}; Ki = ${fmtM(Ki)}; Kd = ${fmtM(Kd)};
 Cpid = pid(Kp, Ki, Kd);
 Tact = minreal(Gr/(1 + Cpid*Gu));       % Zs/Zr with u = -C(s) zs
-% road: ${road === 'bump' ? 'half-sine speed bump' : road === 'step' ? 'curb (step)' : 'rough road'}
+% road: ${{ bump: 'half-sine speed bump', bumps: nb + ' speed bumps', pothole: 'pothole', mixed: nb + ' alternating bumps and potholes', step: 'step up onto a raised road', rough: 'rough road' }[road]}
 h = ${fmtM(h)}; v = ${fmtM(v, 4)}; t0 = ${t0};          % m, m/s, s
 t = 0:0.001:${fmtM(tEnd, 3)};
-${road === 'bump' ? `d = ${fmtM(Lb)}/v;\nzr = h*sin(pi*(t - t0)/d).*(t > t0 & t < t0 + d);` : road === 'step' ? 'zr = h*(t > t0);' : `zr = h*0.5*(sin(2*pi*1.1*v/5*t) + 0.6*sin(2*pi*2.7*v/5*t + 1) + 0.4*sin(2*pi*0.45*v/5*t + 2));`}
+${['bump', 'bumps', 'pothole', 'mixed'].includes(road) ? `d = ${fmtM(Lb)}/v;\nts = [${evs.map(e => fmtM(e[0], 4)).join(' ')}];        % start time of each bump (s)\nhk = [${evs.map(e => fmtM(e[1], 4)).join(' ')}];        % + bump, - pothole (m)\nzr = zeros(size(t));\nfor k = 1:numel(ts)\n    on = t > ts(k) & t < ts(k) + d;\n    zr = zr + hk(k)*sin(pi*(t - ts(k))/d).*on;\nend` : road === 'step' ? 'zr = h*(t > t0);' : `zr = h*0.5*(sin(2*pi*1.1*v/5*t) + 0.6*sin(2*pi*2.7*v/5*t + 1) + 0.4*sin(2*pi*0.45*v/5*t + 2));`}
 zs_passive = lsim(Gr, zr, t);
 zs_active  = lsim(Tact, zr, t);
 plot(t, zr, '--', t, zs_passive, t, zs_active); grid on
 legend('road', 'passive', 'active'); xlabel('t (s)'); ylabel('m')${isFinite(lim) ? '\n% Note: the force limit is nonlinear; model it with a Saturation block in Simulink.' : ''}`);
       D = { A, Ps, sc: Math.min(500, 45 / Math.max(maxAbs(A.zr), maxAbs(Ps.zs), maxAbs(A.zs))), zr, v };
+      player.dur = Math.max(7, Math.min(20, tEnd * 1.6));
       player.load(A.t);
     };
     function draw(i) {
@@ -122,7 +130,12 @@ legend('road', 'passive', 'active'); xlabel('t (s)'); ylabel('m')${isFinite(lim)
       let g = `<path d="${line} L600 270 L0 270 Z" fill="var(--panel2)"/><path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2.4"/>`;
       for (let k = 0; k < 8; k++) { const xx = ((k * 90 - t * pxs) % 720 + 720) % 720 - 60; g += `<line x1="${xx}" y1="${gy + 18}" x2="${xx + 30}" y2="${gy + 18}" stroke="var(--line)" stroke-width="3"/>`; }
       const wy = gy - 34 - D.A.zu[i] * sc, by = 70 - D.A.zs[i] * sc, byP = 70 - D.Ps.zs[i] * sc;
-      g += `<rect x="190" y="${byP - 30}" width="220" height="50" rx="14" fill="none" stroke="var(--muted)" stroke-dasharray="6 5" stroke-width="1.6"/>`;
+      // body-height gauge: active (blue) vs passive (grey) car, same scale as the drawing
+      { const gx = 525, g0 = 92, span = 46; const cl = y => Math.max(g0 - span, Math.min(g0 + span, y));
+        g += `<text x="${gx}" y="${g0 - span - 12}" text-anchor="middle" class="lbl-s">body height</text><line x1="${gx}" y1="${g0 - span}" x2="${gx}" y2="${g0 + span}" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>`;
+        for (let k = -2; k <= 2; k++) g += `<line x1="${gx - 6}" x2="${gx + 6}" y1="${g0 + k * span / 2}" y2="${g0 + k * span / 2}" stroke="var(--line)" stroke-width="${k ? 1.5 : 2.5}"/>`;
+        g += `<path d="M${gx - 9} ${cl(byP)} l-12 -7 v14 z" fill="var(--muted)"/><text x="${gx - 25}" y="${cl(byP) + 4}" text-anchor="end" class="lbl-s">passive</text>`;
+        g += `<path d="M${gx + 9} ${cl(by)} l12 -7 v14 z" fill="var(--pri)"/><text x="${gx + 25}" y="${cl(by) + 4}" class="lbl-s" fill="var(--pri)">active</text>`; }
       g += `<path d="M220 ${wy} L380 ${wy}" stroke="var(--muted)" stroke-width="5" stroke-linecap="round"/>`;
       g += `<path d="${springPathV(230, by + 20, wy, 6, 10)}" class="mech"/>` + damperSVGV(370, by + 20, wy);
       if (Math.abs(D.A.u[i]) > 1) { const up = D.A.u[i] > 0, ax = 260; g += `<path d="M${ax} ${by + 26} L${ax} ${wy - 6}" stroke="var(--warn)" stroke-width="4" opacity=".7"/><path d="M${ax - 8} ${up ? by + 36 : wy - 16} L${ax} ${up ? by + 24 : wy - 4} L${ax + 8} ${up ? by + 36 : wy - 16}" fill="none" stroke="var(--warn)" stroke-width="3"/>`; }
@@ -130,7 +143,6 @@ legend('road', 'passive', 'active'); xlabel('t (s)'); ylabel('m')${isFinite(lim)
       g += `<circle cx="300" cy="${wy}" r="34" fill="#22314d" stroke="var(--ink)" stroke-width="2"/><circle cx="300" cy="${wy}" r="13" fill="var(--panel2)"/>`;
       const sp = t * D.v / 0.34; g += `<line x1="300" y1="${wy}" x2="${300 + 13 * Math.cos(sp)}" y2="${wy + 13 * Math.sin(sp)}" stroke="var(--ink)" stroke-width="2"/>`;
       g += `<text x="20" y="26" class="lbl-i">body ${fmt(D.A.zs[i] * 100, 3)} cm · passive ${fmt(D.Ps.zs[i] * 100, 3)} cm · force ${fmt(D.A.u[i], 3)} N</text>`;
-      g += `<text x="430" y="52" class="lbl-s">dashed: passive car</text>`;
       svg.innerHTML = g;
       $('#anim-t').textContent = 't = ' + fmt(t, 3) + ' s';
     }

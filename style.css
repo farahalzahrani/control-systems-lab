@@ -287,9 +287,29 @@ th{font-weight:600;color:var(--muted);font-size:14px}
 @media(max-width:560px){.cbanner{grid-template-columns:minmax(0,1fr)}.ccode{width:auto;aspect-ratio:auto;padding:10px 16px;display:flex;gap:8px;align-items:baseline;justify-content:flex-start;place-content:initial}.ccode b{font-size:32px}}
 .brand .bt{display:flex;flex-direction:column;line-height:1.15}.brand small{font-size:13px;font-weight:500;color:#9fd0ff;letter-spacing:.01em}
 .bdbox{fill:var(--panel2);stroke:var(--pri);stroke-width:2;rx:5}.bdt{fill:var(--ink);font:15px "Times New Roman",serif;font-style:italic}.bdt.it{font-size:14px}.bdsum{fill:var(--paper);stroke:var(--ink);stroke-width:1.8}.bdsg{fill:var(--ink);font:600 13px var(--font)}
-.bar .speed{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 12px;flex:1 1 220px;max-width:340px}
-.bar .speed .sl{font-size:12.5px;color:var(--muted)}
-.bar .speed svg.tor{width:26px;height:17px;flex:none;fill:var(--pri)}.bar .speed svg.tor .sh{fill:none;stroke:var(--panel2);stroke-width:1.1;stroke-linejoin:round}
-.bar .speed input{flex:1;min-width:80px;accent-color:var(--pri);cursor:pointer}
-.bar .speed output{font-size:13px;font-weight:600;color:var(--pri);min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
-@media(max-width:480px){.bar .speed .sl{display:none}}
+.ctrlbar{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 14px 5px 5px;flex:1 1 300px;max-width:460px;min-width:0}
+.ctrlbar .ib{width:38px;height:38px;flex:none;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .12s,background .15s}
+.ctrlbar .ib:active{transform:scale(.92)}
+.ctrlbar .ib.play{background:var(--pri);color:#fff}
+.ctrlbar .ib.play:hover{filter:brightness(1.1)}
+.ctrlbar .ib.play svg{width:18px;height:18px;fill:currentColor}
+.ctrlbar .ib.replay{background:transparent;color:var(--pri)}
+.ctrlbar .ib.replay:hover{background:color-mix(in srgb,var(--pri) 12%,transparent)}
+.ctrlbar .ib.replay svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.ctrlbar .sep{width:1px;height:22px;background:var(--line);flex:none;margin:0 4px}
+.ctrlbar .speed{display:flex;align-items:center;gap:7px;flex:1;min-width:0;margin:0}
+.ctrlbar svg.tor{width:24px;height:16px;flex:none;fill:var(--pri);opacity:.85}
+.ctrlbar svg.tor .sh{fill:none;stroke:var(--panel2);stroke-width:1.1;stroke-linejoin:round}
+.ctrlbar .speed input{flex:1;min-width:50px;accent-color:var(--pri);cursor:pointer;margin:0}
+.ctrlbar .speed output{font-size:13px;font-weight:600;color:var(--pri);min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:400px){.ctrlbar{padding-right:10px}.ctrlbar .sep{display:none}}
+.eq.learn h3{display:flex;align-items:center;gap:8px}
+.eq.learn .li-ic svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.eq.learn .li-ic{color:var(--pri);display:inline-grid}
+.eq.learn ul,.eq.learn ol{margin:4px 0 0;padding-left:20px;line-height:1.6}
+.eq.learn li{margin:4px 0}
+.eq.learn li::marker{color:var(--pri);font-weight:700}
+.eq.learn p{line-height:1.6}
+.eq.learn.try{background:color-mix(in srgb,var(--pri) 7%,var(--panel));border-color:color-mix(in srgb,var(--pri) 30%,var(--line))}
+.eq.learn.assume{background:var(--panel2)}
+.eq.learn.assume p{font-size:14.5px;color:var(--muted);margin:2px 0 0}

@@ -824,7 +824,10 @@ class Player {
     this.btn = btn; this.draw = draw; this.t = []; this.i = 0; this.on = false; this.dur = opts.dur || 6; this.loop = opts.loop ?? true;
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (btn) btn.addEventListener('click', () => this.on ? this.stop() : this.play());
-    const sp = btn && btn.parentElement.querySelector('.speed');
+    this.label();
+    const rp = btn && btn.closest('.bar').querySelector('.replay');
+    if (rp) rp.addEventListener('click', () => { if (this.t.length) this.play(true); });
+    const sp = btn && btn.closest('.bar').querySelector('.speed');
     if (sp) {
       const r = sp.querySelector('input'), o = sp.querySelector('output');
       const show = () => { const v = Player.speed; o.textContent = (v < 1 ? v.toFixed(2).replace(/0$/, '') : v < 10 ? (+v.toFixed(1)).toString() : v.toFixed(0)) + '×'; };
@@ -834,7 +837,11 @@ class Player {
   }
   get span() { return this.dur / (Player.speed || 1); }
   load(t) { this.t = t; this.i = 0; if (this.reduced) { this.draw(t.length - 1); this.label(); return; } this.play(true); }
-  label() { if (this.btn) this.btn.textContent = this.on ? 'Pause' : 'Play'; }
+  label() {
+    if (!this.btn) return;
+    if (this.btn.classList.contains('ib')) { this.btn.innerHTML = this.on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.9l10.7-6.8a1 1 0 0 0 0-1.7L9.5 4.3A1 1 0 0 0 8 5.2z"/></svg>'; this.btn.setAttribute('aria-label', this.on ? 'Pause' : 'Play'); this.btn.title = this.on ? 'Pause' : 'Play'; }
+    else this.btn.textContent = this.on ? 'Pause' : 'Play';
+  }
   play(restart) {
     if (!this.t.length) return;
     if (restart || this.i >= this.t.length - 1) this.i = 0;
