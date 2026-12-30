@@ -122,7 +122,7 @@ PAGES.push({
         renderTex($('#fres'));
         const T = 6, t = Array.from({ length: 601 }, (_, k) => k * T / 600);
         chart($('#fch'), { series: [{ x: t, y: t.map(tt => rows.reduce((s, r) => s + fVal(r, tt), 0)), name: 'f(t)' }], ylabel: 'f(t)' });
-        setMatlab('mcode', `% Laplace transform with the Symbolic Math Toolbox (Lecture 3)
+        setMatlab('mcode', `% Laplace transform with the Symbolic Math Toolbox
 syms t s
 f = ${rows.map(fM).join(' + ').replace(/\+ -/g, '- ')};
 F = laplace(f, t, s);
@@ -150,7 +150,7 @@ f_back = simplify(ilaplace(F, s, t))`);
         const Fp = proper ? F : { n: P.div(F.n, F.d).r, d: F.d };
         const sim = simTF(Fp, 'impulse');
         chart($('#ich'), { series: [{ x: sim.t, y: sim.y, name: proper ? 'f(t)' : 'f(t) without the δ terms' }], ylabel: 'f(t)' });
-        setMatlab('mcode', `% Partial fractions and inverse Laplace (Lecture 3, Appendix B)
+        setMatlab('mcode', `% Partial fractions and inverse Laplace
 num = ${vecM(F.n)};
 den = ${vecM(F.d)};
 [r, p, k] = residue(num, den)   % residues, poles, direct term
@@ -342,7 +342,7 @@ T  = feedback(Gb, H2${s2 === -1 ? ', +1' : ''})`;
         const st = isStable(T.d), si = st ? stepInfo(sim.t, sim.y, R.dcgain(T)) : null;
         $('#mets').innerHTML = metrics([['DC gain', st ? fmt(R.dcgain(T)) : '—'], ['Overshoot', si ? fmt(si.os, 3) + ' %' : '—'], ['Settling (2%)', si ? fmt(si.settle, 3) + ' s' : '—'], ['Stable?', st ? 'yes' : 'no']]);
       }
-      setMatlab('mcode', `% Block diagram reduction (Lecture 4)
+      setMatlab('mcode', `% Block diagram reduction
 ${def}
 ${mat}
 T = minreal(T)          % cancel common poles and zeros
@@ -379,6 +379,11 @@ T = simplify(sol.C/R)                     % C(s)/R(s)
 [n, d] = numden(T);
 T = minreal(tf(sym2poly(n), sym2poly(d)))
 step(T); grid on`);
+    }
+    if (window.BD_PRESET) {
+      const pr = window.BD_PRESET; window.BD_PRESET = null;
+      const k = $('#kind', main); if (k) k.value = 'feedback'; lastKind = 'feedback';
+      for (const id of ['G1', 'H1']) { const el = $('#' + id, main); if (el && pr[id]) el.value = pr[id]; }
     }
     wire(main, update); update();
   },
@@ -430,13 +435,13 @@ PAGES.push({
       chart($('#ch'), { series: sims.map((s, i) => ({ x: s.t, y: s.y, name: tfs.length > 1 ? 'y' + (i + 1) : 'y(t)' })), ylabel: 'Output' });
       const st = isStable(tfs[0].d);
       $('#mets').innerHTML = metrics([['Order n', A.length], ['Stable?', st ? 'yes' : 'no'], ['DC gain', st ? fmt(R.dcgain(tfs[0])) : '—']]);
-      setMatlab('mcode', dir === 'tf2ss' ? `% Transfer function to state space (Lecture 5)
+      setMatlab('mcode', dir === 'tf2ss' ? `% Transfer function to state space
 num = ${vecM(tfs[0].n)};
 den = ${vecM(tfs[0].d)};
 [A, B, C, D] = tf2ss(num, den)    % controller canonical form
 sys = ss(A, B, C, D);
 eig(A)                            % = poles of G(s)
-step(sys); grid on` : `% State space to transfer function (Lecture 5)
+step(sys); grid on` : `% State space to transfer function
 A = ${matM(A)};
 B = ${matM(B)};
 C = ${matM(Cm)};
@@ -492,7 +497,7 @@ PAGES.push({
         $('#mets').innerHTML = metrics([['Time constant T', fmt(T) + ' s'], ['Rise time (10–90%)', fmt(2.197 * T, 3) + ' s', '≈ 2.2T'], ['Settling (2%)', fmt(4 * T, 3) + ' s', '4T'], [inp === 'ramp' ? 'Steady ramp error' : 'Final value', inp === 'ramp' ? (K === 1 ? fmt(T) : '∞ (K ≠ 1)') : inp === 'step' ? fmt(K) : '0']]);
         setEqs(eqCard('General form', `G(s) = \\dfrac{C(s)}{R(s)} = \\dfrac{K}{Ts+1} = ${tfTex(tf)}`, `Pole at ${itx(`s = -\\dfrac{1}{T} = ${texNum(-1 / T)}`)}.`) +
           eqCard('Responses', [`\\text{step: } c(t) = K\\left(1 - e^{-t/T}\\right)`, `\\text{impulse: } c(t) = \\dfrac{K}{T}e^{-t/T}`, `\\text{ramp: } c(t) = K\\left(t - T + Te^{-t/T}\\right)`], 'At t = T the step response reaches 63.2% of its final value; at 4T it is within 2%.'));
-        setMatlab('mcode', `% First-order system (Lecture 11)
+        setMatlab('mcode', `% First-order system
 K = ${fmtM(K)};  T = ${fmtM(T)};
 G = tf(K, [T 1])
 ${matInput(inp, 'G', 1, tEnd)}`);
@@ -517,8 +522,8 @@ ${matInput(inp, 'G', 1, tEnd)}`);
       chart($('#sp'), { series: under ? [{ x: [0, -lim * Math.cos(ang)], y: [0, lim * Math.sin(ang)], dash: true, color: '#7aa6d8', name: 'ζ line, θ = cos⁻¹ζ' }, { x: [0, -lim * Math.cos(ang)], y: [0, -lim * Math.sin(ang)], dash: true, color: '#7aa6d8' }] : [], points: poles.map(p => ({ x: p.re, y: p.im, shape: 'x', color: 'var(--warn)' })), xmin: -lim, xmax: lim * 0.4, ymin: -lim, ymax: lim, xlabel: 'Real axis σ', ylabel: 'Imaginary axis jω', height: 280, equal: true });
       setEqs(eqCard('Standard form', `G(s) = \\dfrac{K\\omega_n^2}{s^2 + 2\\zeta\\omega_n s + \\omega_n^2} = ${tfTex(tf)}`, `Poles: s = −ζωₙ ± jωₙ√(1−ζ²) = ${poles.map(p => cStr(p, 3)).join(', ')}.`) +
         eqCard('Specifications (underdamped, unit step)', [`t_r = \\dfrac{\\pi - \\beta}{\\omega_d},\\quad \\beta = \\cos^{-1}\\zeta,\\qquad t_p = \\dfrac{\\pi}{\\omega_d}`, `M_p = e^{-\\zeta\\pi/\\sqrt{1-\\zeta^2}},\\qquad t_s = \\dfrac{4}{\\zeta\\omega_n}\\ (2\\%)\\quad \\dfrac{3}{\\zeta\\omega_n}\\ (5\\%)`]) +
-        eqCard('From specs back to ζ and ωₙ', `\\zeta = \\dfrac{-\\ln M_p}{\\sqrt{\\pi^2 + \\ln^2 M_p}},\\qquad \\omega_n = \\dfrac{\\pi}{t_p\\sqrt{1-\\zeta^2}}`, 'Use the “Design from specs” box to get ζ and ωₙ for a required overshoot and peak time (as in Homework 3).'));
-      setMatlab('mcode', `% Second-order system (Lecture 12)
+        eqCard('From specs back to ζ and ωₙ', `\\zeta = \\dfrac{-\\ln M_p}{\\sqrt{\\pi^2 + \\ln^2 M_p}},\\qquad \\omega_n = \\dfrac{\\pi}{t_p\\sqrt{1-\\zeta^2}}`, 'Use the “Design from specs” box to get ζ and ωₙ for a required overshoot and peak time.'));
+      setMatlab('mcode', `% Second-order system
 K = ${fmtM(K)}; wn = ${fmtM(wn)}; zeta = ${fmtM(z)};
 G = tf(K*wn^2, [1 2*zeta*wn wn^2])
 pole(G)
@@ -603,7 +608,7 @@ PAGES.push({
         eq += eqCard('Critical gain', `K_{cr} = ${texNum(Kc, 5)}${w.length ? `,\\qquad \\omega_{cr} = ${texNum(w[0], 4)}\\ \\text{rad/s}` : ''}`, 'At this gain a row of the Routh table becomes zero and the closed loop oscillates (poles on the jω axis).');
       }
       setEqs(eq);
-      setMatlab('mcode', `% Routh-Hurwitz stability (Lecture 13)
+      setMatlab('mcode', `% Routh-Hurwitz stability
 ${mode === 'gain' ? `num = ${vecM(G.n)};          % G(s) without K
 den = ${vecM(G.d)};
 K = ${fmtM(K)};
@@ -632,7 +637,7 @@ PAGES.push({
       intro: 'Steady-state error is what is left of r(t) − c(t) after the transient dies out. For a stable unity-feedback system the final-value theorem gives it from the open-loop G(s), and it depends on the input type and on the system type: the number of pure integrators (poles at s = 0) in G(s).',
       controls: `<h3>Open-loop G(s), unity feedback</h3>
         ${textField({ id: 'G', label: 'G(s) =', value: '500(s+2)(s+5)/(s(s+8)(s+10)(s+12))' })}
-        ${select({ id: 'pre', label: 'Examples', value: '', options: [['', 'Choose…'], ['120(s+2)/((s+3)(s+4))', 'Type 0'], ['500(s+2)(s+5)/(s(s+8)(s+10)(s+12))', 'Type 1'], ['500(s+2)(s+4)(s+5)/(s^2(s+8)(s+10)(s+12))', 'Type 2'], ['1/(s(s+1))', '1/(s(s+1)) · Homework 3']] })}
+        ${select({ id: 'pre', label: 'Examples', value: '', options: [['', 'Choose…'], ['120(s+2)/((s+3)(s+4))', 'Type 0'], ['500(s+2)(s+5)/(s(s+8)(s+10)(s+12))', 'Type 1'], ['500(s+2)(s+4)(s+5)/(s^2(s+8)(s+10)(s+12))', 'Type 2'], ['1/(s(s+1))', '1/(s(s+1)) · type 1']] })}
         ${seg({ id: 'inp', label: 'Test input', value: 'ramp', options: [['step', 'Step'], ['ramp', 'Ramp'], ['parabola', 'Parabola']] })}
         ${slider({ id: 'A', label: 'Input size A', min: 0.1, max: 100, value: 5, log: true })}
         <p class="hint full">${exprHint}</p><p class="err full" id="err"></p>`,
@@ -664,7 +669,7 @@ PAGES.push({
       chart($('#ch'), { series: [{ x: sim.t, y: r, name: 'r(t)', dash: true, color: '#7aa6d8' }, { x: sim.t, y: sim.y, name: 'c(t)' }, { x: sim.t, y: sim.y.map((c, i) => r[i] - c), name: 'e(t) = r − c', color: '#e8453c' }], ylabel: 'Signal' });
       setEqs(eqCard('Final-value theorem', [`e(\\infty) = \\lim_{s\\to0} sE(s) = \\lim_{s\\to0}\\dfrac{sR(s)}{1+G(s)}`, `G(s) = ${tfTex(G)}`]) +
         eqCard('Static error constants', [`K_p = \\lim_{s\\to0}G(s),\\quad K_v = \\lim_{s\\to0}sG(s),\\quad K_a = \\lim_{s\\to0}s^2G(s)`], `G(s) has ${N} pole${N === 1 ? '' : 's'} at the origin, so it is type ${Math.max(0, type)}. A type-N system follows inputs up to tᴺ⁻¹ with zero error, inputs of order tᴺ with a finite error, and higher ones not at all.`));
-      setMatlab('mcode', `% Steady-state error (Lecture 14)
+      setMatlab('mcode', `% Steady-state error
 s = tf('s');
 G = ${tfM(G)};
 T = feedback(G, 1);
@@ -734,7 +739,7 @@ PAGES.push({
         <tr><td>K<sub>p</sub></td><td>decreases</td><td>increases</td><td>small change</td><td>decreases</td></tr>
         <tr><td>K<sub>i</sub></td><td>decreases</td><td>increases</td><td>increases</td><td>eliminated</td></tr>
         <tr><td>K<sub>d</sub></td><td>small change</td><td>decreases</td><td>decreases</td><td>no change</td></tr></tbody></table></div><p>These are tendencies; the gains interact, so always check the response.</p></div>`);
-      setMatlab('mcode', `% Comparing control actions (Lecture 15)
+      setMatlab('mcode', `% Comparing control actions
 s = tf('s');
 G = ${tfM(G)};          % plant
 Kp = ${fmtM(Kp)}; Ki = ${fmtM(Ki)}; Kd = ${fmtM(Kd)};
@@ -759,14 +764,14 @@ C_tuned = pidtune(G, 'PID')`);
 
 /* ---------- 8. Root locus ---------- */
 const RL_PRESETS = [
-  ['1/(s(s+10))', 'Camera tracking: K/(s(s+10)) · intro'],
-  ['1/(s(s+2))', 'Example 1: K/(s(s+2))'],
-  ['1/(s(s+2)(s+4))', 'Example 2: K/(s(s+2)(s+4))'],
-  ['1/(s((s+4)^2+16))', 'Example 3: K/(s[(s+4)²+16])'],
-  ['1/(s(s+2)(s+5))', 'Example 4: K/(s(s+2)(s+5)) · ζ = 0.5'],
-  ['(s^2-4s+20)/((s+2)(s+4))', 'Examples 5, 6: K(s²−4s+20)/((s+2)(s+4)) · ζ = 0.6'],
+  ['1/(s(s+10))', 'Camera tracking: K/(s(s+10))'],
+  ['1/(s(s+2))', 'Two real poles: K/(s(s+2))'],
+  ['1/(s(s+2)(s+4))', 'Three real poles: K/(s(s+2)(s+4))'],
+  ['1/(s((s+4)^2+16))', 'Complex poles: K/(s[(s+4)²+16])'],
+  ['1/(s(s+2)(s+5))', 'Design for ζ = 0.5: K/(s(s+2)(s+5))'],
+  ['(s^2-4s+20)/((s+2)(s+4))', 'Zeros in the right half-plane: K(s²−4s+20)/((s+2)(s+4))'],
   ['(s+3)/(s(s+1)(s+2)(s+4))', 'with a zero'],
-  ['6.63/(s(s+1.71)(s+100))', 'Antenna azimuth (Nise)'],
+  ['6.63/(s(s+1.71)(s+100))', 'Antenna azimuth control'],
 ];
 const deg = r => r * 180 / Math.PI;
 const argC = z => Math.atan2(z.im, z.re);
@@ -779,7 +784,7 @@ PAGES.push({
       intro: 'The root locus traces the closed-loop poles of ' + itx('1 + KG(s)H(s) = 0') + ' as the gain K goes from 0 to ∞. Branches start at the open-loop poles (×) and end at the zeros (○) or run to infinity along asymptotes. Move K to see where the poles are, or ask for a damping ratio and the page finds the gain, as in Examples 4 and 6.',
       controls: `<h3>Open loop</h3>
         ${textField({ id: 'G', label: 'G(s)H(s) (without K) =', value: '1/(s(s+2)(s+4))' })}
-        ${select({ id: 'pre', label: 'Examples from Lecture 16', value: '', options: [['', 'Choose…']].concat(RL_PRESETS) })}
+        ${select({ id: 'pre', label: 'Examples', value: '', options: [['', 'Choose…']].concat(RL_PRESETS) })}
         ${slider({ id: 'K', label: 'Gain K', min: 0.01, max: 10000, value: 10, log: true })}
         <div class="card full" style="background:var(--bg);padding:12px"><h3 style="font-size:15.5px">Design for a damping ratio</h3>
           ${slider({ id: 'zt', label: 'Required ζ', min: 0.05, max: 0.99, value: 0.5, step: 0.01 })}
@@ -904,7 +909,7 @@ PAGES.push({
       </ol></div>` +
         eqCard('At the gain you set', `${polyTex(charAt(K))} = 0`, `Closed-loop poles at K = ${fmt(K)}: ${clp.map(p => cStr(p, 3)).join(', ')}.`) +
         (design ? eqCard(`Gain for ζ = ${fmt(zt, 3)}`, [`s = -\\zeta\\omega_n \\pm j\\omega_n\\sqrt{1 - \\zeta^2} = ${cTex(design.p, 4)},\\ ${cTex({ re: design.p.re, im: -design.p.im }, 4)}`, `K = \\dfrac{1}{|G(s)H(s)|} = ${texNum(design.K, 5)},\\qquad \\omega_n = ${texNum(design.wn, 4)}\\ \\text{rad/s},\\qquad T_p = \\dfrac{\\pi}{\\omega_d} = ${texNum(design.tp, 4)}\\ \\text{s}`], `All closed-loop poles at this K: ${design.all.map(p => cStr(p, 3)).join(', ')}. The gain comes from the magnitude criterion at the point where the locus crosses the ζ line.`) : ''));
-      setMatlab('mcode', `% Root locus (Lecture 16)
+      setMatlab('mcode', `% Root locus
 num = ${vecM(G.n)};
 den = ${vecM(G.d)};
 GH = tf(num, den);

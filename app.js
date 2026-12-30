@@ -142,12 +142,12 @@ PAGES.unshift({
     <section class="band">
       <h2>Explore the site</h2>
       <div class="cards">
-        <a class="scard" href="#lab-mechanical">${icon('spring')}<b>System Lab</b><span>Mechanical, electrical, liquid-level, hydraulic and pneumatic systems, each with the system types from the slides. Set any values and get the equation, transfer function, state space and an animated response.</span><span class="go">Open the lab →</span></a>
+        <a class="scard" href="#lab-mechanical">${icon('spring')}<b>System Lab</b><span>Mechanical, electrical, liquid-level, hydraulic and pneumatic systems, each with several system types. Set any values and get the equation, transfer function, state space and an animated response.</span><span class="go">Open the lab →</span></a>
         <a class="scard" href="#tool-laplace">${icon('locus')}<b>Analysis Tools</b><span>Laplace and partial fractions, block diagram reduction, state space, time response, Routh–Hurwitz, steady-state error, PID and root locus.</span><span class="go">Open the tools →</span></a>
         <a class="scard" href="#proto-suspension">${icon('car')}<b>Prototypes</b><span>Complete control systems: active car suspension, ball and beam, smart water tanks, smart HVAC, antenna azimuth, Watt’s governor and a gearbox drive.</span><span class="go">Open the prototypes →</span></a>
       </div>
       <div class="steps" style="margin-top:16px">
-        <div><b>1 · Set the values</b><span>Sliders and number boxes accept any value, not just the ones from the slides.</span></div>
+        <div><b>1 · Set the values</b><span>Sliders and number boxes accept any value, not just textbook values.</span></div>
         <div><b>2 · Watch it move</b><span>The animation and the plots update at once, with overshoot, settling time and stability beside them.</span></div>
         <div><b>3 · Read the model</b><span>Equations of motion, transfer functions and state-space forms are written out with your numbers.</span></div>
         <div><b>4 · Check in MATLAB</b><span>Copy the generated code: same values, same commands as the course.</span></div>

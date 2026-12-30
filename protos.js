@@ -93,7 +93,7 @@ PAGES.push({
           <p>In the drawing, the red arrow is the actuator force and the gauge compares the two body heights. The charts and the cards above compare peak body acceleration, which is what passengers feel.</p></div>` + eqCard('Equations of motion', [`m_s\\ddot z_s = -k_s(z_s - z_u) - b_s(\\dot z_s - \\dot z_u) + u`, `m_u\\ddot z_u = k_s(z_s - z_u) + b_s(\\dot z_s - \\dot z_u) - k_t(z_u - z_r) - u`]) +
         eqCard('State space: states z<sub>s</sub>, ż<sub>s</sub>, z<sub>u</sub>, ż<sub>u</sub>; inputs u and z<sub>r</sub>', `\\dot{\\mathbf x} = ${matTex(Am)}\\mathbf x + ${matTex([[0, 0], [1 / ms, 0], [0, 0], [-1 / mu, kt / mu]])}\\begin{bmatrix}u\\\\z_r\\end{bmatrix}`) +
         eqCard('Controller', `u = -\\left(K_p z_s + K_i\\!\\int z_s\\,dt + K_d\\dot z_s\\right)`, 'With only K<sub>d</sub> the actuator acts like a damper connected to a fixed “sky”: it resists body velocity without stiffening the ride. Raise K<sub>p</sub> to hold the body level, at the cost of larger forces.') +
-        `<div class="note">Same model as Homework 2, Question 2 (simplified automobile suspension). Passive suspension: u = 0.</div>`);
+        `<div class="note">Passive suspension: u = 0.</div>`);
       setMatlab('mcode', `% Active quarter-car suspension
 ms = ${fmtM(ms)}; mu = ${fmtM(mu)};          % kg
 ks = ${fmtM(ks)}; bs = ${fmtM(bs)}; kt = ${fmtM(kt)};
@@ -452,14 +452,14 @@ xlabel('t (min)'); ylabel('T (deg C)')`);
 
 /* ---------- 5. Antenna azimuth ---------- */
 PAGES.push({
-  id: 'proto-antenna', sec: 'proto', group: 'From the slides', title: 'Antenna azimuth control', icon: 'dish',
+  id: 'proto-antenna', sec: 'proto', group: 'Classic systems', title: 'Antenna azimuth control', icon: 'dish',
   render(main) {
     main.innerHTML = pageHTML({
-      ...protoHead('Position control', 'Antenna azimuth position control', 'The classic example from the course and Nise’s textbook: a potentiometer reads the desired and actual azimuth, a preamplifier of gain K and a power amplifier drive a DC motor, and gears turn the antenna. Raising K makes the antenna faster but less damped, and past a critical gain the loop goes unstable.'),
+      ...protoHead('Position control', 'Antenna azimuth position control', 'A classic position-control system: a potentiometer reads the desired and actual azimuth, a preamplifier of gain K and a power amplifier drive a DC motor, and gears turn the antenna. Raising K makes the antenna faster but less damped, and past a critical gain the loop goes unstable.'),
       controls: `<h3>Settings</h3>
         ${slider({ id: 'K', label: 'Preamplifier gain K', min: 1, max: 4000, value: 80, log: true })}
         ${slider({ id: 'th', label: 'Desired azimuth change', unit: 'deg', min: 10, max: 180, value: 90 })}
-        <p class="hint full">Values from Nise: ${itx('K_{pot} = \\dfrac{1}{\\pi}')} V/rad, power amplifier ${itx('\\dfrac{100}{s+100}')}, motor and load ${itx('\\dfrac{2.083}{s(s+1.71)}')}, gear ratio 0.1.</p>`,
+        <p class="hint full">Typical values: ${itx('K_{pot} = \\dfrac{1}{\\pi}')} V/rad, power amplifier ${itx('\\dfrac{100}{s+100}')}, motor and load ${itx('\\dfrac{2.083}{s(s+1.71)}')}, gear ratio 0.1.</p>`,
       visual: stageHTML('anim', '0 0 600 260', 'Top view of the antenna turning') + '<div class="mets" id="mets"></div>' + chartHTML('ch', 'Azimuth angle'),
     });
     const player = new Player($('#anim-play'), i => draw(i), { dur: 7 });
@@ -476,7 +476,7 @@ PAGES.push({
       $('#mets').innerHTML = metrics([['Closed loop', st ? '<span class="tag ok">Stable</span>' : '<span class="tag bad">Unstable</span>', `stable for K < ${fmt(range[0] ? range[0][1] : NaN, 4)}`], ['Overshoot', si ? fmt(si.os, 3) + ' %' : '—'], ['Peak time', si ? fmt(si.tpeak, 3) + ' s' : '—'], ['Settling (2%)', si ? fmt(si.settle, 3) + ' s' : '—']]);
       setEqs(eqCard('Open-loop transfer function', [`G(s) = \\underbrace{\\dfrac{1}{\\pi}}_{pot}\\cdot\\underbrace{K}_{preamp}\\cdot\\underbrace{\\dfrac{100}{s+100}}_{power\\ amp}\\cdot\\underbrace{\\dfrac{2.083}{s(s+1.71)}}_{motor + load}\\cdot\\underbrace{0.1}_{gears} = \\dfrac{6.63K}{s(s+1.71)(s+100)}`, `T(s) = \\dfrac{G}{1+G} = ${tfTex(T)}`], `Closed-loop poles: ${P.roots(T.d).map(p => cStr(p, 3)).join(', ')}.`) +
         eqCard('Routh–Hurwitz', `s^3 + 101.71s^2 + 171s + 6.63K = 0 \\;\\Rightarrow\\; 0 < K < \\dfrac{101.71\\times171}{6.63} = ${texNum(101.71 * 171 / 6.63, 5)}`, 'Above that gain two poles cross into the right half-plane and the antenna swings with growing amplitude.'));
-      setMatlab('mcode', `% Antenna azimuth position control (Nise; Lecture 1 cover example)
+      setMatlab('mcode', `% Antenna azimuth position control
 K = ${fmtM(K)};                        % preamplifier gain
 Kpot = 1/pi;                         % V/rad
 Gpa  = tf(100, [1 100]);             % power amplifier
@@ -513,10 +513,10 @@ rlocus(G/K)`);
 
 /* ---------- 6. Watt governor ---------- */
 PAGES.push({
-  id: 'proto-governor', sec: 'proto', group: 'From the slides', title: 'Watt’s speed governor', icon: 'governor',
+  id: 'proto-governor', sec: 'proto', group: 'Classic systems', title: 'Watt’s speed governor', icon: 'governor',
   render(main) {
     main.innerHTML = pageHTML({
-      ...protoHead('Speed control', 'Watt’s speed governor', 'The first famous feedback controller (Lecture 2). Flyballs spun by the engine rise as speed increases and, through a linkage, close the fuel valve. When a load is added the engine slows, the balls drop, the valve opens and the speed recovers most of the way. It is proportional control, so a small speed droop remains.'),
+      ...protoHead('Speed control', 'Watt’s speed governor', 'The first famous feedback controller. Flyballs spun by the engine rise as speed increases and, through a linkage, close the fuel valve. When a load is added the engine slows, the balls drop, the valve opens and the speed recovers most of the way. It is proportional control, so a small speed droop remains.'),
       controls: `<h3>Engine</h3>
         ${slider({ id: 'J', label: 'Engine inertia J', unit: 'kg·m²', min: 1, max: 50, value: 10, log: true })}
         ${slider({ id: 'B', label: 'Friction B', unit: 'N·m·s', min: 0.5, max: 20, value: 2, log: true })}
@@ -600,10 +600,10 @@ legend('without governor', 'with governor'); ylabel('rpm')`);
 
 /* ---------- 7. Gearbox motor position drive ---------- */
 PAGES.push({
-  id: 'proto-gearbox', sec: 'proto', group: 'From the slides', title: 'Gearbox motor drive', icon: 'gear',
+  id: 'proto-gearbox', sec: 'proto', group: 'Classic systems', title: 'Gearbox motor drive', icon: 'gear',
   render(main) {
     main.innerHTML = pageHTML({
-      ...protoHead('Mechanical + control', 'Gearbox motor position drive', 'Lecture 6, Example 5 with a controller added: a motor drives a load through a reduction gearbox, and a PID controller sets the motor torque to turn the output shaft to a target angle. Change the gear ratio and see the reflected inertia n²I<sub>m</sub> change the response.'),
+      ...protoHead('Mechanical + control', 'Gearbox motor position drive', 'A motor drives a load through a reduction gearbox, and a PID controller sets the motor torque to turn the output shaft to a target angle. Change the gear ratio and see the reflected inertia n²I<sub>m</sub> change the response.'),
       controls: `<h3>Drive</h3>
         ${slider({ id: 'Im', label: 'Motor inertia I<sub>m</sub>', unit: 'kg·m²', min: 0.0005, max: 0.1, value: 0.005, log: true })}
         ${slider({ id: 'Cm', label: 'Motor damping C<sub>m</sub>', unit: 'N·m·s', min: 0, max: 0.05, value: 0.002, step: 0.0005 })}
@@ -640,7 +640,7 @@ PAGES.push({
       $('#mets').innerHTML = metrics([['J<sub>eq</sub> = I<sub>o</sub> + n²I<sub>m</sub>', fmt(Je, 4) + ' kg·m²', `motor share ${fmt(n * n * Im / Je * 100, 3)} %`], ['Overshoot', si ? fmt(si.os, 3) + ' %' : '—'], ['Settling (2%)', si ? fmt(si.settle, 3) + ' s' : '—'], ['Peak torque', fmt(peakOf(S.u), 3) + ' N·m', 'D-term kick at t = 0']]);
       setEqs(eqCard('Plant (output shaft)', [`(I_o + n^2I_m)\\ddot\\theta_0 + (C_o + n^2C_m)\\dot\\theta_0 = n\\,T_m`, `G(s) = \\dfrac{\\Theta_0(s)}{T_m(s)} = ${tfTex(G)}`]) +
         eqCard('Closed loop with PID', `T(s) = ${tfTex(T)}`, `Poles: ${P.roots(T.d).map(p => cStr(p, 3)).join(', ')}.`));
-      setMatlab('mcode', `% Gearbox motor position drive (Lecture 6, Example 5 + PID)
+      setMatlab('mcode', `% Gearbox motor position drive with PID
 Im = ${fmtM(Im)}; Cm = ${fmtM(Cm)}; Io = ${fmtM(Io)}; Co = ${fmtM(Co)}; n = ${fmtM(n)};
 Jeq = Io + n^2*Im;  Beq = Co + n^2*Cm;
 G = tf(n, [Jeq Beq 0])          % Theta_o(s)/Tm(s)

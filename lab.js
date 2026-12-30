@@ -21,7 +21,7 @@ const chartHTML = (id, title) => `<div class="chartbox"><h3>${title}</h3><div cl
 const eqCard = (title, texs, note = '') => `<div class="eq"><h3>${title}</h3>${[].concat(texs).filter(Boolean).map(t => `<div class="m" data-tex="${esc(t)}"></div>`).join('')}${note ? `<p>${note}</p>` : ''}</div>`;
 const itx = s => `<span data-tex="${esc(s)}" data-inline="1"></span>`; /* inline formula inside prose */
 function renderTex(root) { $$('[data-tex]', root).forEach(e => tex(e, e.dataset.tex, e.dataset.inline !== '1')); }
-function setEqs(html) { const e = $('#eqs'); if (e) { e.innerHTML = html + (typeof learnHTML === 'function' ? learnHTML(LEARN_KEY) : ''); renderTex(e); } }
+function setEqs(html) { const e = $('#eqs'); if (e) { e.innerHTML = html + (typeof bdCard === 'function' && /^proto-/.test(LEARN_KEY) ? bdCard(LEARN_KEY) : '') + (typeof learnHTML === 'function' ? learnHTML(LEARN_KEY) : ''); renderTex(e); } }
 const inputSeg = (v = 'step', opts = [['step', 'Step'], ['impulse', 'Impulse'], ['ramp', 'Ramp']]) => seg({ id: 'inp', label: 'Input signal', value: v, options: opts });
 const showModes = (root, mode) => $$('[data-modes]', root).forEach(e => { e.style.display = e.dataset.modes.split(' ').includes(mode) ? '' : 'none'; });
 const grp = (modes, html) => `<div data-modes="${modes}" style="display:contents">${html}</div>`;
@@ -180,7 +180,7 @@ function labFamily(def) {
         if (m.showInput !== false && inp !== 'impulse') series.push({ x: t, y: uArr, name: m.inName || 'input', dash: true, color: '#7aa6d8', ignoreY: m.ignoreInputY });
         chart($('#ch'), { series, ylabel: m.ylabel || 'Output', xlabel: m.xlabel });
         $('#mets').innerHTML = m.mets !== undefined ? m.mets : stepMets(sims[0], outs[0].tf, inp, amp, m.unit || '');
-        setEqs(m.eqs);
+        setEqs(m.eqs + (typeof bdCard === 'function' ? bdCard(LEARN_KEY, v, m) : ''));
         setMatlab('mcode', m.mat + (m.matInput === false ? '' : '\n% Response to the input you chose\n' + matInput(inp, m.matSys || 'G', amp, tEnd) + (m.matExtra || '')));
         const share = type.share !== false;
         const allMax = Math.max(1e-12, ...sims.flatMap(s => s.y.map(Math.abs)), ...(type.shareInput === true ? uArr.map(Math.abs) : []));
@@ -287,7 +287,7 @@ sys = ss(A, B, C, D);
         outs: [{ name: 'x(t) mass', tf }], ylabel: 'Displacement (m)', unit: ' m', inName: 'u(t) support',
         eqs: eqCard('Equation of motion', [`b(\\dot{u} - \\dot{x}) + k(u - x) = m\\ddot{x}`, `m\\ddot{x} + b\\dot{x} + kx = b\\dot{u} + ku`]) +
           eqCard('Transfer function', tfEq('X', 'U', tf, '\\dfrac{bs + k}{ms^2 + bs + k}'), 'The numerator bs + k is a zero at s = −k/b: the damper passes sudden support motion straight to the mass.') +
-          ssCard([[0, 1], [-v.k / v.m, -v.b / v.m]], [[0], [1]], [[v.k / v.m, v.b / v.m]], 'Controller canonical form of the transfer function, as in the slides.'),
+          ssCard([[0, 1], [-v.k / v.m, -v.b / v.m]], [[0], [1]], [[v.k / v.m, v.b / v.m]], 'Controller canonical form of the transfer function.'),
         mat: `% Mass on a moving support
 m = ${fmtM(v.m)}; b = ${fmtM(v.b)}; k = ${fmtM(v.k)};
 G = tf([b k], [m b k])       % X(s)/U(s)
@@ -1333,7 +1333,7 @@ tau = R*C
       return {
         static: true, outs: [{ name: 'P_b', sim: () => ({ t: xs, y: xs.map(pb) }) }], tEnd: 0.3, xlabel: 'Flapper gap X (mm)', ylabel: 'Back pressure P_b (kPa)', showInput: false, extra: { X: v.X, pb: pb(v.X), Ps: v.Ps, Pa: v.Pa },
         mets: metrics([['Back pressure P_b', fmt(pb(v.X), 4) + ' kPa'], [itx('\\text{Slope } \\dfrac{dP_b}{dX}'), fmt(Kf, 4) + ' kPa/mm', 'the amplifier gain here']]),
-        eqs: eqCard('Behaviour', [`X \\to 0:\\; P_b \\to P_s,\\qquad X \\gg x_0:\\; P_b \\to P_a`, `\\text{near a working point: } p_b = -K\\,x,\\qquad K = -\\dfrac{dP_b}{dX} = ${texNum(-Kf)}\\ \\text{kPa/mm}`], 'The curve shape used here is a smooth model of the measured characteristic in the slides; only the slope near the working point matters for the linear controller models.'),
+        eqs: eqCard('Behaviour', [`X \\to 0:\\; P_b \\to P_s,\\qquad X \\gg x_0:\\; P_b \\to P_a`, `\\text{near a working point: } p_b = -K\\,x,\\qquad K = -\\dfrac{dP_b}{dX} = ${texNum(-Kf)}\\ \\text{kPa/mm}`], 'The curve shape used here is a smooth model of the measured characteristic; only the slope near the working point matters for the linear controller models.'),
         mat: `% Nozzle-flapper amplifier characteristic
 Ps = ${fmtM(v.Ps)}; Pa = ${fmtM(v.Pa)}; x0 = ${fmtM(v.x0)};   % kPa, mm
 X = linspace(0, 0.3, 300);
@@ -1372,7 +1372,7 @@ const pneuType = (id, name, ref, kind, intro) => ({
     return {
       outs: [{ name: 'p_c(t) control pressure', sim: (te, i, am) => ctrlResponse(kind, Kp, Ti, Td, am, i, te) }], tEnd, ylabel: 'Control pressure p_c (Pa)', inName: 'e(t)', showInput: false, extra: { kind },
       mets: metrics([[itx('K_p = \\dfrac{b\\,k_s}{a\\,A}'), fmt(Kp) + ' Pa/m'], ['T<sub>i</sub>', isFinite(Ti) ? fmt(Ti) + ' s' : '—'], ['T<sub>d</sub>', Td ? fmt(Td) + ' s' : '—']]),
-      eqs: pneuBD({ P: '', PD: '\\dfrac{1}{RCs + 1}', PI: '\\dfrac{RCs}{RCs + 1}', PID: '\\dfrac{1}{R_dCs + 1} - \\dfrac{1}{R_iCs + 1}' }[kind]) + eqCard('Closed loop of the diagram', [`\\dfrac{P_c(s)}{E(s)} = \\dfrac{\\dfrac{b}{a + b}\\,K}{1 + K\\,${fb}}`]) +
+      eqs: eqCard('Closed loop of the diagram', [`\\dfrac{P_c(s)}{E(s)} = \\dfrac{\\dfrac{b}{a + b}\\,K}{1 + K\\,${fb}}`]) +
         eqCard('Transfer function (large nozzle gain K)', [`\\dfrac{P_c(s)}{E(s)} \\approx ${form}`, `K_p = \\dfrac{b\\,k_s}{a\\,A} = ${texNum(Kp)}\\ \\text{Pa/m}${isFinite(Ti) ? `,\\quad T_i = ${texNum(Ti)}\\ \\text{s}` : ''}${Td ? `,\\quad T_d = ${texNum(Td)}\\ \\text{s}` : ''}`],
           { P: 'The bellows feeds the control pressure back to the flapper, so the gain depends only on the linkage and the bellows.', PD: 'A restriction R in the line to the bellows delays the feedback: derivative action with T<sub>d</sub> = RC.', PI: 'A second bellows fed through a restriction slowly cancels the feedback: integral action with T<sub>i</sub> = RC.', PID: 'Two restrictions give both actions (valid when R<sub>i</sub> ≫ R<sub>d</sub>).' }[kind]),
       matInput: false,
@@ -1408,7 +1408,7 @@ PNE.push({
     return {
       outs: [{ name: 'p_c(t) control pressure', tf }], tEnd: Math.min(60, Math.max(5, 3 * (T1 + T2))), ylabel: 'Control pressure p_c (Pa)', inName: 'e(t)', showInput: false, extra: { kind: 'PID' },
       mets: metrics([['Action', ok ? 'PID' : 'not PID (R₂ ≤ R₁)'], ['K<sub>p</sub>', fmt(Kp) + ' Pa/m'], ['T<sub>i</sub>', fmt(Ti, 3) + ' s'], ['T<sub>d</sub>', fmt(Td, 3) + ' s']]),
-      eqs: pneuBD('\\dfrac{1}{R_1Cs + 1} - \\dfrac{1}{R_2Cs + 1}') + eqCard('Lever and bellows', [`x = \\dfrac{b}{a + b}e - \\dfrac{a}{a + b}y,\\qquad p_b = -K_bx,\\qquad p_c = Kp_b`, `P_I(s) = \\dfrac{P_c(s)}{R_1Cs + 1},\\qquad P_{II}(s) = \\dfrac{P_c(s)}{R_2Cs + 1},\\qquad k\\,y = A(p_I - p_{II})`]) +
+      eqs: eqCard('Lever and bellows', [`x = \\dfrac{b}{a + b}e - \\dfrac{a}{a + b}y,\\qquad p_b = -K_bx,\\qquad p_c = Kp_b`, `P_I(s) = \\dfrac{P_c(s)}{R_1Cs + 1},\\qquad P_{II}(s) = \\dfrac{P_c(s)}{R_2Cs + 1},\\qquad k\\,y = A(p_I - p_{II})`]) +
         eqCard('Transfer function', [`\\dfrac{P_c(s)}{E(s)} = \\dfrac{\\dfrac{b}{a + b}K}{1 + \\dfrac{a}{a + b}\\cdot\\dfrac{KA}{k}\\cdot\\dfrac{(R_2 - R_1)Cs}{(R_1Cs + 1)(R_2Cs + 1)}} = ${tfTex(tf)}`,
           `\\text{large } K:\\quad \\dfrac{P_c(s)}{E(s)} \\approx \\dfrac{b\\,k}{a\\,A}\\cdot\\dfrac{(R_1Cs + 1)(R_2Cs + 1)}{(R_2 - R_1)Cs} = K_p\\left(1 + \\dfrac{1}{T_is} + T_ds\\right)`,
           `K_p = \\dfrac{b\\,k}{a\\,A}\\cdot\\dfrac{R_1 + R_2}{R_2 - R_1},\\qquad T_i = (R_1 + R_2)C,\\qquad T_d = \\dfrac{R_1R_2C}{R_1 + R_2}`], 'Proportional-plus-integral-plus-derivative (PID) control action. If R₂ ≫ R₁ this tends to Kp(1 + R₁Cs + 1/(R₂Cs)).'),

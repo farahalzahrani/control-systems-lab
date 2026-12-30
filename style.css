@@ -313,3 +313,19 @@ th{font-weight:600;color:var(--muted);font-size:14px}
 .eq.learn.try{background:color-mix(in srgb,var(--pri) 7%,var(--panel));border-color:color-mix(in srgb,var(--pri) 30%,var(--line))}
 .eq.learn.assume{background:var(--panel2)}
 .eq.learn.assume p{font-size:14.5px;color:var(--muted);margin:2px 0 0}
+.bdcard .bdw{overflow-x:auto;margin:10px -4px 12px;padding:4px;-webkit-overflow-scrolling:touch}
+.bdc{position:relative;margin:0 auto}
+.bdc svg{position:absolute;left:0;top:0;overflow:visible}
+.bdln{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}
+.bdah{fill:var(--ink)}
+.bdbox2{fill:var(--panel);stroke:var(--pri);stroke-width:2}
+.bdsum2{fill:var(--panel);stroke:var(--ink);stroke-width:1.8}
+.bdx2{stroke:var(--ink);stroke-width:1.4}
+.bddot{fill:var(--ink)}
+.bdx{position:absolute;white-space:nowrap;font-size:15px;line-height:1;color:var(--ink);transform:translate(-50%,-50%)}
+.bdx.l{transform:translate(0,-50%)}
+.bdx.r{transform:translate(-100%,-50%)}
+.bdx.s{color:var(--pri)}
+.bdx.sg{font-size:14px;font-weight:700;color:var(--muted)}
+.bdx.b .katex{font-size:1.02em}
+.bdcard .bdopen{margin-top:10px}
