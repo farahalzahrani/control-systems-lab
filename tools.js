@@ -494,7 +494,7 @@ PAGES.push({
         const series = [{ x: sim.t, y: sim.y, name: 'c(t)' }];
         if (inp !== 'impulse') series.push({ x: sim.t, y: sim.t.map(t => inp === 'step' ? 1 : t), name: 'r(t)', dash: true, color: '#7aa6d8' });
         chart($('#ch'), { series, ylabel: 'Output', vlines: [{ x: T, label: 'T' }, { x: 4 * T, label: '4T' }], hlines: inp === 'step' ? [{ y: 0.632 * K, label: '63.2%' }] : [] });
-        $('#mets').innerHTML = metrics([['Time constant T', fmt(T) + ' s'], ['Rise time (10–90%)', fmt(2.197 * T, 3) + ' s', '≈ 2.2T'], ['Settling (2%)', fmt(4 * T, 3) + ' s', '4T'], [inp === 'ramp' ? 'Steady ramp error' : 'Final value', inp === 'ramp' ? (K === 1 ? fmt(T) : '∞ (K ≠ 1)') : inp === 'step' ? fmt(K) : '0']]);
+        $('#mets').innerHTML = (inp !== 'step' ? '<p class="mets-note">Unit-step specifications: they describe the response to a step, whatever input is shown in the chart.</p>' : '') + metrics([['Time constant T', fmt(T) + ' s'], ['Rise time (10–90%)', fmt(2.197 * T, 3) + ' s', '≈ 2.2T'], ['Settling (2%)', fmt(4 * T, 3) + ' s', '4T'], [inp === 'ramp' ? 'Steady ramp error' : 'Final value', inp === 'ramp' ? (K === 1 ? fmt(T) : '∞ (K ≠ 1)') : inp === 'step' ? fmt(K) : '0']]);
         setEqs(eqCard('General form', `G(s) = \\dfrac{C(s)}{R(s)} = \\dfrac{K}{Ts+1} = ${tfTex(tf)}`, `Pole at ${itx(`s = -\\dfrac{1}{T} = ${texNum(-1 / T)}`)}.`) +
           eqCard('Responses', [`\\text{step: } c(t) = K\\left(1 - e^{-t/T}\\right)`, `\\text{impulse: } c(t) = \\dfrac{K}{T}e^{-t/T}`, `\\text{ramp: } c(t) = K\\left(t - T + Te^{-t/T}\\right)`], 'At t = T the step response reaches 63.2% of its final value; at 4T it is within 2%.'));
         setMatlab('mcode', `% First-order system
@@ -517,7 +517,7 @@ ${matInput(inp, 'G', 1, tEnd)}`);
       const stepSim = simTF(tf, 'step', Math.max(tEnd, z > 0 ? 12 / (Math.min(z, 1) * wn) : tEnd)), ts = z > 0 ? stepInfo(stepSim.t, stepSim.y, K).settle : Infinity, tsApprox = under ? 4 / (z * wn) : NaN;
       chart($('#ch'), { series, ylabel: 'Output', vlines: inp === 'step' ? [].concat(under ? [{ x: tp, label: 'tₚ' }] : []).concat(isFinite(ts) && z > 0 ? [{ x: ts, label: 'tₛ' }] : []) : [], hlines: inp === 'step' ? [{ y: K * 1.02 }, { y: K * 0.98 }] : [] });
       const kind = z === 0 ? 'undamped' : z < 1 ? 'underdamped' : z === 1 ? 'critically damped' : 'overdamped';
-      $('#mets').innerHTML = metrics([['Type', kind], ['ω<sub>d</sub>', fmt(wd, 3) + ' rad/s'], ['Rise t<sub>r</sub>', under ? fmt(tr, 3) + ' s' : '—', '0–100%'], ['Peak t<sub>p</sub>', isFinite(tp) ? fmt(tp, 3) + ' s' : '—'], ['Overshoot M<sub>p</sub>', fmt(Mp * 100, 3) + ' %'], ['Settling t<sub>s</sub> (2%)', isFinite(ts) ? fmt(ts, 3) + ' s' : '∞', under ? 'from the response; ' + itx('\\dfrac{4}{\\zeta\\omega_n}') + ' ≈ ' + fmt(tsApprox, 3) + ' s' : 'from the response']]);
+      $('#mets').innerHTML = (inp !== 'step' ? '<p class="mets-note">Unit-step specifications: they describe the response to a step, whatever input is shown in the chart.</p>' : '') + metrics([['Type', kind], ['ω<sub>d</sub>', fmt(wd, 3) + ' rad/s'], ['Rise t<sub>r</sub>', under ? fmt(tr, 3) + ' s' : '—', '0–100%'], ['Peak t<sub>p</sub>', isFinite(tp) ? fmt(tp, 3) + ' s' : '—'], ['Overshoot M<sub>p</sub>', fmt(Mp * 100, 3) + ' %'], ['Settling t<sub>s</sub> (2%)', isFinite(ts) ? fmt(ts, 3) + ' s' : '∞', under ? 'from the response; ' + itx('\\dfrac{4}{\\zeta\\omega_n}') + ' ≈ ' + fmt(tsApprox, 3) + ' s' : 'from the response']]);
       const poles = P.roots(tf.d);
       const lim = Math.max(1, ...poles.map(p => Math.max(Math.abs(p.re), Math.abs(p.im)))) * 1.4;
       const ang = Math.acos(Math.min(1, z));
@@ -530,14 +530,16 @@ K = ${fmtM(K)}; wn = ${fmtM(wn)}; zeta = ${fmtM(z)};
 G = tf(K*wn^2, [1 2*zeta*wn wn^2])
 pole(G)
 ${matInput(inp, 'G', 1, tEnd)}
-% formulas for an underdamped system
-wd = wn*sqrt(1 - zeta^2);
-beta = acos(zeta);
-tr = (pi - beta)/wd
-tp = pi/wd
-Mp = exp(-zeta*pi/sqrt(1 - zeta^2))*100   % percent
-ts = 4/(zeta*wn)                          % 2% estimate, underdamped only
-S = stepinfo(G, 'SettlingTimeThreshold', 0.02)     % exact values for any zeta
+% unit-step specifications
+S = stepinfo(G, 'SettlingTimeThreshold', 0.02)   % measured values, valid for any zeta
+if zeta > 0 && zeta < 1                 % closed-form formulas: underdamped only
+    wd = wn*sqrt(1 - zeta^2);
+    beta = acos(zeta);
+    tr = (pi - beta)/wd                 % 0-100% rise time
+    tp = pi/wd
+    Mp = exp(-zeta*pi/sqrt(1 - zeta^2))*100   % percent
+    ts = 4/(zeta*wn)                    % 2% estimate
+end
 % design from specs
 Mp_req = ${fmtM(num('Mp') / 100)}; tp_req = ${fmtM(num('tp'))};
 zeta_d = -log(Mp_req)/sqrt(pi^2 + log(Mp_req)^2)
@@ -597,11 +599,7 @@ PAGES.push({
       const notes = rt.notes.map(nn => nn.type === 'eps' ? `Row s<sup>${nn.pow}</sup> started with 0, so it was replaced by a small ε > 0.` : `Row s<sup>${nn.pow}</sup> was all zeros. It was replaced by the derivative of the auxiliary polynomial ${esc(polyStr(nn.aux, nn.pow))}, whose roots are symmetric about the origin.`);
       $('#rnote').innerHTML = notes.join(' ') || 'No special cases.';
       const roots = P.roots(Q);
-      const groups = P.cluster(roots);
-      const onAxis = g => Math.abs(g.p.re) <= 1e-5 * Math.max(1, Math.abs(g.p.im));
-      const rhp = groups.filter(g => !onAxis(g) && g.p.re > 0).reduce((a, g) => a + g.m, 0), jw = groups.filter(onAxis).reduce((a, g) => a + g.m, 0), lhp = roots.length - rhp - jw;
-      const repeatedJw = groups.some(g => onAxis(g) && g.m > 1);
-      const verdict = rhp ? '<span class="tag bad">Unstable</span>' : repeatedJw ? '<span class="tag bad">Unstable</span> <small>(repeated poles on the jω-axis)</small>' : jw ? '<span class="tag mid">Marginally stable</span>' : '<span class="tag ok">Stable</span>';
+      const V = stabilityVerdict(Q), rhp = V.rhp, jw = V.jw, lhp = V.lhp, verdict = verdictTag(V);
       $('#mets').innerHTML = metrics([['Verdict', verdict], ['Sign changes', rt.changes, '= RHP poles'], ['RHP / jω / LHP', `${rhp} / ${jw} / ${lhp}`]].concat(range ? [['Stable for', range.length ? range.map(([a, b]) => `${fmt(a, 4)} < K < ${isFinite(b) ? fmt(b, 4) : '∞'}`).join(', ') : 'no K > 0']] : []));
       const lim = Math.max(1, ...roots.map(r => Math.max(Math.abs(r.re), Math.abs(r.im)))) * 1.25;
       chart($('#ch'), { series: [], points: roots.map(r => ({ x: r.re, y: r.im, shape: 'x', color: r.re > 1e-7 ? 'var(--warn)' : 'var(--pri)' })), xmin: -lim, xmax: lim, ymin: -lim, ymax: lim, xlabel: 'Real axis σ', ylabel: 'Imaginary axis jω', height: 300, equal: true });
@@ -622,11 +620,21 @@ p = den + [zeros(1, length(den)-length(num)) K*num];   % 1 + K G(s) = 0` : `p = 
 T = routh(p)                      % Routh table (function below)
 signChanges = sum(diff(sign(T(:,1))) ~= 0)   % = number of RHP poles
 r = roots(p)                      % check with the roots
-${mode === 'gain' ? `% Range of K for stability: scan K and test the poles
-Ks = logspace(-3, 6, 4000);
-ok = arrayfun(@(k) all(real(roots(den + [zeros(1,length(den)-length(num)) k*num])) < 0), Ks);
-Kmax = Ks(find(ok, 1, 'last'))
-rlocus(tf(num, den))              % the root locus crosses the jw axis at Kmax\n` : ''}
+${mode === 'gain' ? `% Range of K for stability: find the gains where a root is on the jw axis
+syms s w real
+Kw = simplify(-subs(poly2sym(den, s)/poly2sym(num, s), s, 1j*w));   % K that puts s = jw on the locus
+wc = double(solve(imag(Kw) == 0, w));
+Kc = double(real(subs(Kw, w, wc)));
+Kc = unique(round(Kc(Kc > 0 & isfinite(Kc)), 10))'   % candidate boundaries
+% test one gain inside each gap
+edges = [0, Kc, Inf];
+for i = 1:numel(edges)-1
+    k = edges(i) + min(1, (edges(i+1)-edges(i))/2);
+    stable = all(real(roots(den + [zeros(1,length(den)-length(num)) k*num])) < 0);
+    fprintf('%g < K < %g : stable = %d\\n', edges(i), edges(i+1), stable);
+end
+% this site finds: ${range && range.length ? range.map(([a, b]) => `${fmtM(a, 5)} < K < ${isFinite(b) ? fmtM(b, 5) : 'Inf'}`).join(', ') : 'no stable K > 0'}
+\n` : ''}
 ${ROUTH_MAT}`);
     };
     wire(main, update); update();
@@ -882,14 +890,14 @@ PAGES.push({
 
       const range = stableKRange(G.n, G.d);
       const T = R.feedback(R.make(P.scale(G.n, K), G.d), { n: [1], d: [1] });
-      const st = isStable(T.d);
+      const V = stabilityVerdict(T.d), st = V.kind === 'stable';
       const bpoly = P.sub(P.mul(G.n, P.deriv(G.d)), P.mul(P.deriv(G.n), G.d));
       const brk = P.roots(bpoly).filter(r => r.im === 0).filter(r => { const kv = -P.val(G.d, r.re) / P.val(G.n, r.re); return kv > 0 && isFinite(kv); });
       const dom = clp.slice().sort((a, b) => b.re - a.re)[0];
       const zeta = dom && dom.im !== 0 ? -dom.re / C.abs(dom) : (dom ? 1 : NaN);
-      $('#mets').innerHTML = metrics([['Closed loop', st ? '<span class="tag ok">Stable</span>' : '<span class="tag bad">Unstable</span>'], ['Stable for', range.length ? range.map(([a, b]) => `${fmt(a, 3)} < K < ${isFinite(b) ? fmt(b, 4) : '∞'}`).join(', ') : 'no K > 0'], ['Dominant pole', dom ? cStr(dom, 3) : '—'], ['ζ of that pole', isFinite(zeta) ? fmt(zeta, 3) : '—']]);
+      $('#mets').innerHTML = metrics([['Closed loop', verdictTag(V)], ['Stable for', range.length ? range.map(([a, b]) => `${fmt(a, 3)} < K < ${isFinite(b) ? fmt(b, 4) : '∞'}`).join(', ') : 'no K > 0'], ['Dominant pole', dom ? cStr(dom, 3) : '—'], ['ζ of that pole', isFinite(zeta) ? fmt(zeta, 3) : '—']]);
       const sim = simTF(T, 'step', st ? null : 6);
-      chart($('#st'), { series: [{ x: sim.t, y: sim.y, name: st ? 'c(t)' : 'c(t) (unstable)', color: st ? '#1565c0' : '#e8453c' }], ylabel: 'Output' });
+      chart($('#st'), { series: [{ x: sim.t, y: sim.y, name: st ? 'c(t)' : V.kind === 'marginal' ? 'c(t) (sustained oscillation)' : 'c(t) (unstable)', color: st ? '#1565c0' : V.kind === 'marginal' ? '#f0a020' : '#e8453c' }], ylabel: 'Output' });
 
       /* departure / arrival angles */
       const dep = poles.filter(p => p.im > 1e-9).map(p => {
@@ -900,15 +908,16 @@ PAGES.push({
         let a = 180 + poles.reduce((s, p) => s + deg(argC(C.sub(z, p))), 0) - zeros.filter(q => q !== z).reduce((s, q) => s + deg(argC(C.sub(z, q))), 0);
         return `\\text{arrival at } ${cTex(z, 3)}:\\ ${texNum(normAng(a), 4)}^\\circ`;
       });
-      const Kc = range.length && isFinite(range[0][1]) ? range[0][1] : null;
-      const wc = Kc ? P.roots(charAt(Kc)).filter(r => Math.abs(r.re) < 1e-3 * (1 + Math.abs(r.im)) && r.im > 0).map(r => r.im)[0] : null;
+      const bounds = [...new Set(range.flat().filter(k => k > 0 && isFinite(k)))].sort((a, b) => a - b);
+      const crossW = k => { const r = P.roots(charAt(k)).filter(z => Math.abs(z.re) < 1e-3 * (1 + Math.abs(z.im)) && z.im >= -1e-9).map(z => Math.abs(z.im)); return r.length ? Math.max(...r) : null; };
+      const rangeTxt = range.map(([a, b]) => `${fmt(a, 4)} < K < ${isFinite(b) ? fmt(b, 4) : '∞'}`).join(' and ');
       const angs = na > 0 ? Array.from({ length: na }, (_, k) => texNum((2 * k + 1) * 180 / na, 4) + '^\\circ').join(',\\ ') : '';
       const step = (n, title, body, note = '') => `<li><span class="n">${n}</span><div><b>${title}</b>${[].concat(body).filter(Boolean).map(b => `<span class="fblock" data-tex="${esc(b)}"></span>`).join('')}${note ? `<p>${note}</p>` : ''}</div></li>`;
       setEqs(`<div class="eq"><h3>The seven steps, applied to this system</h3><ol class="road rl">
         ${step(1, 'Prepare the sketch', [`1 + K\\,${tfTex(G)} = 0`], `${nP} poles (×), ${nZ} finite zero${nZ === 1 ? '' : 's'} (○): ${nP} branches start at the poles; ${nZ} end at the zeros and ${na} go to infinity. The locus is symmetric about the real axis.`)}
         ${step(2, 'Real-axis segments', [], 'A real point is on the locus if an odd number of real poles and zeros lie to its right. These segments are drawn thick on the plot.')}
         ${step(3, 'Asymptotes', na > 0 ? [`\\sigma_a = \\dfrac{\\sum p_j - \\sum z_i}{n - m} = ${texNum(sigma, 4)}`, `\\phi_k = \\dfrac{(2k + 1)180^\\circ}{n - m} = ${angs}`] : [], na > 0 ? '' : 'n = m, so there are no asymptotes: every branch ends at a finite zero.')}
-        ${step(4, 'Imaginary-axis crossings', Kc ? [`K_{cr} = ${texNum(Kc, 5)}${wc ? `,\\qquad s = \\pm j${texNum(wc, 4)}` : ''}`] : [], Kc ? 'Found from the Routh table: at this gain a row becomes zero and the closed loop is marginally stable.' : (range.length ? 'The locus does not cross into the right half-plane: stable for every K > 0.' : 'Unstable for every K > 0.'))}
+        ${step(4, 'Imaginary-axis crossings', bounds.map(k => { const w = crossW(k); return `K_{cr} = ${texNum(k, 5)}${w ? `,\\qquad s = \\pm j${texNum(w, 4)}` : ',\\qquad s = 0'}`; }), !range.length ? 'No positive gain makes the closed loop stable.' : bounds.length ? `At each of these gains a closed-loop root sits on the jω-axis (a Routh row becomes zero). The closed loop is stable for ${rangeTxt}.` : 'The locus never crosses the jω-axis for K > 0: stable for every K > 0.')}
         ${step(5, 'Breakaway and break-in points', [`K(s) = -\\dfrac{D(s)}{N(s)},\\qquad \\dfrac{dK}{ds} = 0 \\;\\Leftrightarrow\\; D'N - DN' = 0`].concat(brk.length ? [`s = ${brk.map(b => texNum(b.re, 4)).join(',\\ ')}`] : []), brk.length ? 'Only real roots that lie on a locus segment with K > 0 are kept.' : 'No real breakaway or break-in point.')}
         ${step(6, 'Departure and arrival angles', dep.concat(arr).length ? [`\\angle P(s) = \\sum_i \\arg(s - z_i) - \\sum_j \\arg(s - p_j) = (2k + 1)180^\\circ`].concat(dep, arr) : [], dep.concat(arr).length ? '' : 'No complex poles or zeros, so no angles to find.')}
         ${step(7, 'Complete the sketch', [], 'Join the pieces with branches running from the poles toward the zeros or the asymptotes as K increases.')}

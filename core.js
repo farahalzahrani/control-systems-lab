@@ -458,6 +458,14 @@ function interpT(t, y, i, level) {
   return y1 === y0 ? t[i] : t[i - 1] + (level - y0) / (y1 - y0) * (t[i] - t[i - 1]);
 }
 const isStable = den => P.roots(den).every(r => r.re < -1e-9);
+/* one verdict used by every tool: stable / marginal (simple jω roots) / unstable (RHP or repeated jω roots) */
+function stabilityVerdict(poly) {
+  const groups = P.cluster(P.roots(poly)), onAxis = g => Math.abs(g.p.re) <= 1e-6 * Math.max(1, Math.abs(g.p.im));
+  const rhp = groups.filter(g => !onAxis(g) && g.p.re > 0).reduce((a, g) => a + g.m, 0), jw = groups.filter(onAxis).reduce((a, g) => a + g.m, 0);
+  const repeated = groups.some(g => onAxis(g) && g.m > 1);
+  return { kind: rhp || repeated ? 'unstable' : jw ? 'marginal' : 'stable', rhp, jw, lhp: groups.reduce((a, g) => a + g.m, 0) - rhp - jw, repeated };
+}
+const verdictTag = v => v.kind === 'stable' ? '<span class="tag ok">Stable</span>' : v.kind === 'marginal' ? '<span class="tag mid">Marginally stable</span>' : '<span class="tag bad">Unstable</span>' + (v.repeated && !v.rhp ? ' <small>(repeated poles on the jω-axis)</small>' : '');
 
 /* ---------- number & formula formatting ---------- */
 /* plain form, e.g. 3.98e6: used for MATLAB code and TeX parsing */
@@ -869,11 +877,11 @@ function wire(root, onChange) {
 const num = (id, root = document) => {
   const e = root.querySelector('#' + id); let v = e ? parseFloat(e.value) : NaN;
   if (e && e.dataset.min) {
-    const pos = e.dataset.min === 'pos', bad = !isFinite(v) ? e.value.trim() !== '' : pos ? v <= 0 : v < 0;
+    const pos = e.dataset.min === 'pos', empty = e.value.trim() === '', bad = !isFinite(v) || (pos ? v <= 0 : v < 0);
     const msg = e.closest('.ctl') && e.closest('.ctl').querySelector('.ctl-err');
     if (bad) {
       e.setAttribute('aria-invalid', 'true');
-      if (msg) { msg.hidden = false; msg.textContent = (pos ? 'Must be greater than 0' : 'Cannot be negative') + ' — using ' + fmt(+e.dataset.ok) + '.'; }
+      if (msg) { msg.hidden = false; msg.textContent = (empty || !isFinite(v) ? 'Enter a number' : pos ? 'Must be greater than 0' : 'Cannot be negative') + ' — using ' + fmt(+e.dataset.ok) + '.'; }
       return +e.dataset.ok;
     }
     e.removeAttribute('aria-invalid'); if (msg) msg.hidden = true;
