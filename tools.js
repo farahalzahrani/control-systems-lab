@@ -512,10 +512,12 @@ ${matInput(inp, 'G', 1, tEnd)}`);
       if (inp !== 'impulse') series.push({ x: sim.t, y: sim.t.map(t => inp === 'step' ? 1 : t), name: 'r(t)', dash: true, color: '#7aa6d8' });
       const wd = wn * Math.sqrt(Math.max(0, 1 - z * z)), beta = Math.acos(Math.min(1, z));
       const under = z > 0 && z < 1;
-      const tr = under ? (Math.PI - beta) / wd : NaN, tp = under ? Math.PI / wd : NaN, Mp = under ? Math.exp(-z * Math.PI / Math.sqrt(1 - z * z)) : 0, ts = z > 0 ? 4 / (z * wn) : NaN;
-      chart($('#ch'), { series, ylabel: 'Output', vlines: under && inp === 'step' ? [{ x: tp, label: 'tₚ' }, { x: ts, label: 'tₛ' }] : [], hlines: inp === 'step' ? [{ y: K * 1.02 }, { y: K * 0.98 }] : [] });
+      const tr = under ? (Math.PI - beta) / wd : NaN, tp = z >= 0 && z < 1 ? Math.PI / wd : NaN, Mp = z === 0 ? 1 : under ? Math.exp(-z * Math.PI / Math.sqrt(1 - z * z)) : 0;
+      /* settling time measured on the simulated unit-step response (2% band), valid for every ζ */
+      const stepSim = simTF(tf, 'step', Math.max(tEnd, z > 0 ? 12 / (Math.min(z, 1) * wn) : tEnd)), ts = z > 0 ? stepInfo(stepSim.t, stepSim.y, K).settle : Infinity, tsApprox = under ? 4 / (z * wn) : NaN;
+      chart($('#ch'), { series, ylabel: 'Output', vlines: inp === 'step' ? [].concat(under ? [{ x: tp, label: 'tₚ' }] : []).concat(isFinite(ts) && z > 0 ? [{ x: ts, label: 'tₛ' }] : []) : [], hlines: inp === 'step' ? [{ y: K * 1.02 }, { y: K * 0.98 }] : [] });
       const kind = z === 0 ? 'undamped' : z < 1 ? 'underdamped' : z === 1 ? 'critically damped' : 'overdamped';
-      $('#mets').innerHTML = metrics([['Type', kind], ['ω<sub>d</sub>', fmt(wd, 3) + ' rad/s'], ['Rise t<sub>r</sub>', under ? fmt(tr, 3) + ' s' : '—', '0–100%'], ['Peak t<sub>p</sub>', under ? fmt(tp, 3) + ' s' : '—'], ['Overshoot M<sub>p</sub>', fmt(Mp * 100, 3) + ' %'], ['Settling t<sub>s</sub>', isFinite(ts) ? fmt(ts, 3) + ' s' : '∞', itx('2\\%:\\ \\dfrac{4}{\\zeta\\omega_n}')]]);
+      $('#mets').innerHTML = metrics([['Type', kind], ['ω<sub>d</sub>', fmt(wd, 3) + ' rad/s'], ['Rise t<sub>r</sub>', under ? fmt(tr, 3) + ' s' : '—', '0–100%'], ['Peak t<sub>p</sub>', isFinite(tp) ? fmt(tp, 3) + ' s' : '—'], ['Overshoot M<sub>p</sub>', fmt(Mp * 100, 3) + ' %'], ['Settling t<sub>s</sub> (2%)', isFinite(ts) ? fmt(ts, 3) + ' s' : '∞', under ? 'from the response; ' + itx('\\dfrac{4}{\\zeta\\omega_n}') + ' ≈ ' + fmt(tsApprox, 3) + ' s' : 'from the response']]);
       const poles = P.roots(tf.d);
       const lim = Math.max(1, ...poles.map(p => Math.max(Math.abs(p.re), Math.abs(p.im)))) * 1.4;
       const ang = Math.acos(Math.min(1, z));
@@ -534,7 +536,8 @@ beta = acos(zeta);
 tr = (pi - beta)/wd
 tp = pi/wd
 Mp = exp(-zeta*pi/sqrt(1 - zeta^2))*100   % percent
-ts = 4/(zeta*wn)                          % 2% criterion
+ts = 4/(zeta*wn)                          % 2% estimate, underdamped only
+S = stepinfo(G, 'SettlingTimeThreshold', 0.02)     % exact values for any zeta
 % design from specs
 Mp_req = ${fmtM(num('Mp') / 100)}; tp_req = ${fmtM(num('tp'))};
 zeta_d = -log(Mp_req)/sqrt(pi^2 + log(Mp_req)^2)
@@ -584,7 +587,7 @@ PAGES.push({
       let Q, G, range = null, K = num('K');
       try {
         if (mode === 'poly') { const r = parseExpr(txt('poly')); if (P.deg(r.d) > 0) throw new Error('Enter a polynomial'); Q = P.scale(r.n, 1 / r.d[0]); }
-        else { G = parseTF(txt('G')); Q = P.add(G.d, P.scale(G.n, K)); range = stableKRange(G.n, G.d, 1e6); }
+        else { G = parseTF(txt('G')); Q = P.add(G.d, P.scale(G.n, K)); range = stableKRange(G.n, G.d); }
         if (P.deg(Q) < 1) throw new Error('Degree must be at least 1');
         errBox('err');
       } catch (e) { errBox('err', e); return; }
@@ -594,8 +597,11 @@ PAGES.push({
       const notes = rt.notes.map(nn => nn.type === 'eps' ? `Row s<sup>${nn.pow}</sup> started with 0, so it was replaced by a small ε > 0.` : `Row s<sup>${nn.pow}</sup> was all zeros. It was replaced by the derivative of the auxiliary polynomial ${esc(polyStr(nn.aux, nn.pow))}, whose roots are symmetric about the origin.`);
       $('#rnote').innerHTML = notes.join(' ') || 'No special cases.';
       const roots = P.roots(Q);
-      const rhp = roots.filter(r => r.re > 1e-7).length, jw = roots.filter(r => Math.abs(r.re) <= 1e-7).length, lhp = roots.length - rhp - jw;
-      const verdict = rhp ? '<span class="tag bad">Unstable</span>' : jw ? '<span class="tag mid">Marginally stable</span>' : '<span class="tag ok">Stable</span>';
+      const groups = P.cluster(roots);
+      const onAxis = g => Math.abs(g.p.re) <= 1e-5 * Math.max(1, Math.abs(g.p.im));
+      const rhp = groups.filter(g => !onAxis(g) && g.p.re > 0).reduce((a, g) => a + g.m, 0), jw = groups.filter(onAxis).reduce((a, g) => a + g.m, 0), lhp = roots.length - rhp - jw;
+      const repeatedJw = groups.some(g => onAxis(g) && g.m > 1);
+      const verdict = rhp ? '<span class="tag bad">Unstable</span>' : repeatedJw ? '<span class="tag bad">Unstable</span> <small>(repeated poles on the jω-axis)</small>' : jw ? '<span class="tag mid">Marginally stable</span>' : '<span class="tag ok">Stable</span>';
       $('#mets').innerHTML = metrics([['Verdict', verdict], ['Sign changes', rt.changes, '= RHP poles'], ['RHP / jω / LHP', `${rhp} / ${jw} / ${lhp}`]].concat(range ? [['Stable for', range.length ? range.map(([a, b]) => `${fmt(a, 4)} < K < ${isFinite(b) ? fmt(b, 4) : '∞'}`).join(', ') : 'no K > 0']] : []));
       const lim = Math.max(1, ...roots.map(r => Math.max(Math.abs(r.re), Math.abs(r.im)))) * 1.25;
       chart($('#ch'), { series: [], points: roots.map(r => ({ x: r.re, y: r.im, shape: 'x', color: r.re > 1e-7 ? 'var(--warn)' : 'var(--pri)' })), xmin: -lim, xmax: lim, ymin: -lim, ymax: lim, xlabel: 'Real axis σ', ylabel: 'Imaginary axis jω', height: 300, equal: true });
@@ -731,7 +737,7 @@ PAGES.push({
         rows.push([k === 'none' ? 'No controller (unity feedback)' : k, si ? fmt(si.rise, 3) + ' s' : '—', si ? fmt(si.os, 3) + ' %' : '—', si ? fmt(si.settle, 3) + ' s' : '—', st ? fmt(1 - yf, 3) : '—', st ? '<span class="tag ok">yes</span>' : '<span class="tag bad">no</span>']);
       });
       chart($('#ch'), { series, ylabel: 'Output c(t)', hlines: [{ y: 1, label: 'reference' }] });
-      $('#tab').innerHTML = `<thead><tr><th>Controller</th><th>Rise</th><th>Overshoot</th><th>Settling</th><th>Steady error</th><th>Stable</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      $('#tab').innerHTML = `<thead><tr><th>Controller</th><th>Rise (10–90%)</th><th>Overshoot</th><th>Settling</th><th>Steady error</th><th>Stable</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
       const Tpid = Ts.PID;
       setEqs(eqCard('Controller transfer functions', [`C_P = K_p = ${texNum(Kp)}`, `C_{PI} = K_p + \\dfrac{K_i}{s},\\qquad C_{PD} = K_p + K_d s,\\qquad C_{PID} = K_p + \\dfrac{K_i}{s} + K_d s = \\dfrac{${polyTex([Kd, Kp, Ki])}}{s}`]) +
         (Tpid ? eqCard('Closed loop with PID', `T(s) = \\dfrac{C(s)G(s)}{1 + C(s)G(s)} = ${tfTex(Tpid)}`) : '') +
@@ -874,7 +880,7 @@ PAGES.push({
       if (design) pts.push({ x: design.p.re, y: design.p.im, r: 5, color: '#f0a020' }, { x: design.p.re, y: -design.p.im, r: 5, color: '#f0a020' });
       chart($('#ch'), { series, points: pts, xmin: -lim, xmax: lim * 0.6, ymin: -lim, ymax: lim, xlabel: 'Real axis σ', ylabel: 'Imaginary axis jω', height: 380, equal: true });
 
-      const range = stableKRange(G.n, G.d, 1e7);
+      const range = stableKRange(G.n, G.d);
       const T = R.feedback(R.make(P.scale(G.n, K), G.d), { n: [1], d: [1] });
       const st = isStable(T.d);
       const bpoly = P.sub(P.mul(G.n, P.deriv(G.d)), P.mul(P.deriv(G.n), G.d));

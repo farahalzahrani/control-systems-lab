@@ -614,23 +614,36 @@ function routh(poly) {
 }
 
 /* stable K intervals for den + K*num, K in [0, Kmax] */
-function stableKRange(num, den, Kmax = 1e5) {
+/* gains K > 0 for which den + K·num is stable. Stability can only change where a closed-loop root
+   crosses the jω-axis, so find those gains exactly and test one point inside each gap. */
+function stableKRange(num, den) {
   const st = K => isStable(P.add(den, P.scale(num, K)));
-  const N = 400, xs = [];
-  for (let i = 0; i <= N; i++) xs.push(i === 0 ? 0 : Kmax * Math.pow(10, -6 + 6 * i / N));
+  const jw = p => { /* p(jω) = re(ω) + j·im(ω), as polynomials in ω (descending) */
+    p = P.trim(p); const n = p.length - 1, re = new Array(n + 1).fill(0), im = new Array(n + 1).fill(0);
+    p.forEach((a, i) => { const k = n - i; [() => re[i] += a, () => im[i] += a, () => re[i] -= a, () => im[i] -= a][k % 4](); });
+    return { re, im };
+  };
+  const D = jw(den), N = jw(num);
+  const cross = P.sub(P.mul(D.re, N.im), P.mul(D.im, N.re));
+  const cands = [];
+  const tryW = w => {
+    const ev = (q, x) => q.reduce((acc, c) => acc * x + c, 0);
+    const Nr = ev(N.re, w), Ni = ev(N.im, w), Dr = ev(D.re, w), Di = ev(D.im, w);
+    const K = Math.abs(Nr) > Math.abs(Ni) ? -Dr / Nr : -Di / Ni;
+    if (isFinite(K) && K > 1e-12) cands.push(K);
+  };
+  if (P.trim(cross).some(v => Math.abs(v) > 1e-14)) P.roots(cross).forEach(r => { if (Math.abs(r.im) < 1e-6 * Math.max(1, Math.abs(r.re)) && r.re >= -1e-9) tryW(Math.abs(r.re)); });
+  tryW(0);
+  /* a drop in degree (leading coefficient of den + K·num vanishing) can also change stability */
+  const dn = P.trim(den), nn = P.trim(num);
+  if (nn.length === dn.length) { const K = -dn[0] / nn[0]; if (K > 0) cands.push(K); }
+  const ks = [0].concat([...new Set(cands.map(k => +k.toPrecision(12)))].sort((x, y) => x - y));
   const iv = [];
-  let prev = st(xs[0]), start = prev ? xs[0] : null;
-  for (let i = 1; i <= N; i++) {
-    const cur = st(xs[i]);
-    if (cur !== prev) {
-      let lo = xs[i - 1], hi = xs[i];
-      for (let b = 0; b < 50; b++) { const mid = (lo + hi) / 2; if (st(mid) === prev) lo = mid; else hi = mid; }
-      const edge = (lo + hi) / 2;
-      if (cur) start = edge < Kmax * 1e-9 ? 0 : edge; else { iv.push([start, edge]); start = null; }
-      prev = cur;
-    }
+  for (let i = 0; i < ks.length; i++) {
+    const lo = ks[i], hi = i + 1 < ks.length ? ks[i + 1] : Infinity;
+    const mid = isFinite(hi) ? (lo + hi) / 2 : (lo > 0 ? lo * 2 + 1 : 1);
+    if (st(mid)) { if (iv.length && iv[iv.length - 1][1] === lo) iv[iv.length - 1][1] = hi; else iv.push([lo, hi]); }
   }
-  if (prev && start !== null) iv.push([start, Infinity]);
   return iv;
 }
 
@@ -656,7 +669,7 @@ function chart(el, cfg) {
 function drawChart(el, cfg) {
   const W = Math.max(260, el.clientWidth || 600), H = cfg.height || Math.round(Math.min(380, Math.max(220, W * 0.55)));
   const pad = { l: 66, r: 14, t: 14, b: 44 };
-  const S = cfg.series.filter(s => s && s.x && s.x.length);
+  const S = (el._held || []).concat(cfg.series).filter(s => s && s.x && s.x.length);
   let xs = [], ys = [];
   S.forEach(s => { if (!s.ignoreY) for (let i = 0; i < s.x.length; i++) if (isFinite(s.y[i])) { xs.push(s.x[i]); ys.push(s.y[i]); } });
   (cfg.points || []).forEach(p => { xs.push(p.x); ys.push(p.y); });
@@ -719,7 +732,80 @@ function drawChart(el, cfg) {
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(cfg.ylabel || 'chart')}">${g}
     <text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" class="al">${esc(xl)}</text>
     <text transform="translate(13 ${(pad.t + H - pad.b) / 2}) rotate(-90)" text-anchor="middle" class="al">${esc(yl)}</text></svg>` +
-    (legend ? `<div class="legend">${legend}</div>` : '');
+    (legend ? `<div class="legend">${legend}</div>` : '') + chartTools(el, cfg);
+}
+
+/* ---------- chart toolbar: hold a curve to compare, download as PNG ---------- */
+const canHold = cfg => cfg.hold !== false && !cfg.xlabel && cfg.series.some(s => s && s.x && s.x.length && !s.dash && !s.scatter);
+function chartTools(el, cfg) {
+  const ic = { hold: '<path d="M6 3h12v18l-6-4-6 4z"/>', clear: '<path d="M6 6l12 12M18 6L6 18"/>', png: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>' };
+  const b = (act, label, title) => `<button type="button" class="ctb" data-act="${act}" title="${title}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic[act]}</svg>${label}</button>`;
+  return `<div class="chart-tools">${canHold(cfg) ? b('hold', el._held && el._held.length ? 'Hold again' : 'Hold to compare', 'Keep the current curve on the chart, then change the values to compare') + (el._held && el._held.length ? b('clear', 'Clear held', 'Remove the held curve') : '') : ''}${b('png', 'PNG', 'Download this chart as a PNG image')}</div>`;
+}
+function holdCurve(el) {
+  const cfg = charts.get(el); if (!cfg) return;
+  let main = cfg.series.filter(s => s && s.x && s.x.length && !s.dash && !s.scatter);
+  if (main.length > 2) { const w = Math.max(...main.map(s => s.width || 2.2)); main = main.filter(s => (s.width || 2.2) === w).slice(0, 2); }
+  const greys = ['#8796ab', '#b3bfcf'];
+  el._held = main.map((s, i) => ({ x: s.x.slice(), y: s.y.slice(), color: greys[i % 2], width: 2.2, dash: false, held: true, name: 'Held' + (s.name ? ': ' + s.name : '') }));
+  drawChart(el, cfg);
+}
+function chartPNG(el) {
+  const svg = el.querySelector('svg'); if (!svg) return;
+  const W = +svg.getAttribute('width'), H = +svg.getAttribute('height');
+  const clone = svg.cloneNode(true), src = [svg, ...svg.querySelectorAll('*')], dst = [clone, ...clone.querySelectorAll('*')];
+  const props = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style'];
+  src.forEach((n, i) => { const cs = getComputedStyle(n); props.forEach(p => { const v = cs.getPropertyValue(p); if (v) dst[i].setAttribute(p, v); }); dst[i].removeAttribute('class'); dst[i].removeAttribute('style'); });
+  const bg = getComputedStyle(el).backgroundColor, paper = bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff';
+  const legend = [...el.querySelectorAll('.legend span')].map(s => ({ c: getComputedStyle(s.querySelector('i')).backgroundColor, t: s.textContent }));
+  const LH = legend.length ? 26 * Math.ceil(legend.length / Math.max(1, Math.floor(W / 170))) + 8 : 0, perRow = Math.max(1, Math.floor(W / 170));
+  const font = getComputedStyle(el).fontFamily;
+  let leg = '';
+  legend.forEach((l, i) => { const x = 16 + (i % perRow) * 170, y = H + 18 + Math.floor(i / perRow) * 26; leg += `<rect x="${x}" y="${y - 9}" width="18" height="4" rx="2" fill="${l.c}"/><text x="${x + 24}" y="${y - 2}" font-size="13" font-family="${esc(font)}" fill="#33415c">${esc(l.t)}</text>`; });
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('height', H + LH); clone.setAttribute('viewBox', `0 0 ${W} ${H + LH}`);
+  clone.insertAdjacentHTML('afterbegin', `<rect width="${W}" height="${H + LH}" fill="${paper}"/>`);
+  clone.insertAdjacentHTML('beforeend', leg);
+  const data = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+  const img = new Image();
+  img.onload = () => {
+    const k = 2, cv = document.createElement('canvas'); cv.width = W * k; cv.height = (H + LH) * k;
+    const g = cv.getContext('2d'); g.scale(k, k); g.drawImage(img, 0, 0);
+    const box = el.closest('.chartbox'), h = box && box.querySelector('h3');
+    const name = ((h ? h.textContent + ' ' : '') + (document.querySelector('.ph h1') || {}).textContent || 'chart').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'chart';
+    cv.toBlob(bl => { const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name + '.png'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }, 'image/png');
+  };
+  img.src = data;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.chart-tools .ctb'); if (!b) return;
+  const el = b.closest('.chart'); if (!el) return;
+  if (b.dataset.act === 'hold') holdCurve(el);
+  else if (b.dataset.act === 'clear') { el._held = []; drawChart(el, charts.get(el)); }
+  else if (b.dataset.act === 'png') chartPNG(el);
+});
+
+/* ---------- after each page renders: reset button, clearer horizontal scrolling ---------- */
+function enhancePage(main) {
+  $$('.card.controls', main).forEach((card, i) => {
+    if (card.querySelector('.reset-btn') || !card.querySelector('input, select')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'reset-btn'; btn.title = 'Put every value on this page back to its default';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>Reset to defaults';
+    btn.addEventListener('click', () => { if (typeof route === 'function') route(); });
+    card.appendChild(btn);
+  });
+  $$('.types', main).forEach(t => {
+    const sc = t.querySelector('.types-in'); if (!sc || t.querySelector('.tsc')) return;
+    const mk = dir => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tsc ' + dir; b.setAttribute('aria-label', dir === 'l' ? 'Scroll left' : 'Scroll right'); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`; b.addEventListener('click', () => sc.scrollBy({ left: (dir === 'l' ? -1 : 1) * sc.clientWidth * 0.8, behavior: 'smooth' })); return b; };
+    t.append(mk('l'), mk('r'));
+    const upd = () => { t.classList.toggle('can-l', sc.scrollLeft > 4); t.classList.toggle('can-r', sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 4); };
+    sc.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); setTimeout(upd, 60); upd();
+  });
+  $$('.scroll', main).forEach(s => {
+    if (s._hint) return; s._hint = true;
+    const upd = () => s.classList.toggle('more-r', s.scrollLeft + s.clientWidth < s.scrollWidth - 4);
+    s.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); setTimeout(upd, 300);
+  });
 }
 
 /* ---------- DOM / UI helpers ---------- */
@@ -744,7 +830,7 @@ function slider(o) {
   return `<div class="ctl" data-log="${o.log ? 1 : ''}">
     <label for="${o.id}">${o.label}${o.unit ? ` <small>${o.unit}</small>` : ''}</label>
     <div class="ctl-row"><input type="range" id="${o.id}-r" min="${rmin}" max="${rmax}" step="${rstep}" value="${rv}" aria-label="${esc(stripTags(o.label))}">
-    <input type="number" id="${o.id}" value="${v}" step="any" inputmode="decimal"></div></div>`;
+    <input type="number" id="${o.id}" value="${v}" step="any" inputmode="decimal"${o.min >= 0 ? ` data-min="${o.min > 0 ? 'pos' : 'nn'}" data-ok="${v}"` : ''}></div><p class="ctl-err" hidden></p></div>`;
 }
 const stripTags = s => String(s).replace(/<[^>]+>/g, '');
 function select(o) {
@@ -778,7 +864,23 @@ function wire(root, onChange) {
   }));
   return fire;
 }
-const num = (id, root = document) => { const e = root.querySelector('#' + id); const v = e ? parseFloat(e.value) : NaN; return v; };
+/* physical values typed into a box are checked: a value that must be positive (mass, stiffness, R, C…)
+   or non-negative (damping) keeps the last valid value and shows a short message */
+const num = (id, root = document) => {
+  const e = root.querySelector('#' + id); let v = e ? parseFloat(e.value) : NaN;
+  if (e && e.dataset.min) {
+    const pos = e.dataset.min === 'pos', bad = !isFinite(v) ? e.value.trim() !== '' : pos ? v <= 0 : v < 0;
+    const msg = e.closest('.ctl') && e.closest('.ctl').querySelector('.ctl-err');
+    if (bad) {
+      e.setAttribute('aria-invalid', 'true');
+      if (msg) { msg.hidden = false; msg.textContent = (pos ? 'Must be greater than 0' : 'Cannot be negative') + ' — using ' + fmt(+e.dataset.ok) + '.'; }
+      return +e.dataset.ok;
+    }
+    e.removeAttribute('aria-invalid'); if (msg) msg.hidden = true;
+    if (isFinite(v)) e.dataset.ok = v;
+  }
+  return v;
+};
 const sel = (id, root = document) => { const e = root.querySelector('#' + id); return e ? (e.dataset.value ?? e.value) : ''; };
 const txt = (id, root = document) => { const e = root.querySelector('#' + id); return e ? e.value : ''; };
 function setSlider(id, v, root = document) {

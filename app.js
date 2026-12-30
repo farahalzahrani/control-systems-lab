@@ -120,6 +120,29 @@ PAGES.unshift({
     </section>
 
     <section class="band">
+      <h2>Symbols and units</h2>
+      <p class="lead">The symbols used on every page of this site, with their SI units. A dash means the quantity has no unit.</p>
+      <div class="card scroll"><table class="units">
+        <thead><tr><th>Symbol</th><th>Meaning</th><th>SI unit</th></tr></thead>
+        <tbody><tr class="grp"><td colspan="3">Mechanical translation</td></tr><tr><td><b>m</b></td><td>mass</td><td>kg</td></tr><tr><td><b>b</b></td><td>viscous damping coefficient</td><td>N·s/m</td></tr><tr><td><b>k</b></td><td>spring stiffness</td><td>N/m</td></tr><tr><td><b>x, v</b></td><td>displacement, velocity</td><td>m, m/s</td></tr><tr><td><b>F</b></td><td>force</td><td>N</td></tr><tr class="grp"><td colspan="3">Mechanical rotation</td></tr><tr><td><b>J</b></td><td>moment of inertia</td><td>kg·m²</td></tr><tr><td><b>B</b></td><td>rotational damping</td><td>N·m·s/rad</td></tr><tr><td><b>K</b></td><td>torsional stiffness</td><td>N·m/rad</td></tr><tr><td><b>θ, ω</b></td><td>angle, angular velocity</td><td>rad, rad/s</td></tr><tr><td><b>T</b></td><td>torque</td><td>N·m</td></tr><tr><td><b>N₁/N₂</b></td><td>gear ratio</td><td>—</td></tr><tr class="grp"><td colspan="3">Electrical</td></tr><tr><td><b>R</b></td><td>resistance</td><td>Ω</td></tr><tr><td><b>L</b></td><td>inductance</td><td>H</td></tr><tr><td><b>C</b></td><td>capacitance</td><td>F</td></tr><tr><td><b>v, i</b></td><td>voltage, current</td><td>V, A</td></tr><tr><td><b>K<sub>b</sub>, K<sub>t</sub></b></td><td>back-emf and torque constants</td><td>V·s/rad, N·m/A</td></tr><tr class="grp"><td colspan="3">Liquid level</td></tr><tr><td><b>h</b></td><td>head (level)</td><td>m</td></tr><tr><td><b>q</b></td><td>volume flow rate</td><td>m³/s</td></tr><tr><td><b>C</b></td><td>tank capacitance (cross-section area)</td><td>m²</td></tr><tr><td><b>R</b></td><td>valve resistance</td><td>s/m²</td></tr><tr class="grp"><td colspan="3">Hydraulic</td></tr><tr><td><b>x, y</b></td><td>pilot-valve and piston displacement</td><td>m</td></tr><tr><td><b>A</b></td><td>piston area</td><td>m²</td></tr><tr><td><b>K<sub>1</sub>, K<sub>2</sub></b></td><td>valve flow-gain coefficients</td><td>m²/s, m²/(N·s)</td></tr><tr><td><b>p</b></td><td>pressure</td><td>Pa = N/m²</td></tr><tr class="grp"><td colspan="3">Pneumatic</td></tr><tr><td><b>p</b></td><td>gauge pressure</td><td>Pa</td></tr><tr><td><b>q</b></td><td>mass flow rate</td><td>kg/s</td></tr><tr><td><b>C</b></td><td>vessel capacitance</td><td>kg/Pa = m·s²</td></tr><tr><td><b>R</b></td><td>restriction resistance</td><td>Pa·s/kg = 1/(m·s)</td></tr><tr class="grp"><td colspan="3">Thermal</td></tr><tr><td><b>T, θ</b></td><td>temperature</td><td>°C or K</td></tr><tr><td><b>q</b></td><td>heat flow rate</td><td>W</td></tr><tr><td><b>C</b></td><td>thermal capacitance</td><td>J/K</td></tr><tr><td><b>R</b></td><td>thermal resistance</td><td>K/W</td></tr><tr class="grp"><td colspan="3">Response and control</td></tr><tr><td><b>s</b></td><td>Laplace variable</td><td>1/s</td></tr><tr><td><b>ω<sub>n</sub>, ω<sub>d</sub></b></td><td>natural and damped frequency</td><td>rad/s</td></tr><tr><td><b>ζ</b></td><td>damping ratio</td><td>—</td></tr><tr><td><b>τ, T</b></td><td>time constant</td><td>s</td></tr><tr><td><b>t<sub>r</sub>, t<sub>p</sub>, t<sub>s</sub></b></td><td>rise, peak and settling time</td><td>s</td></tr><tr><td><b>M<sub>p</sub></b></td><td>maximum overshoot</td><td>%</td></tr><tr><td><b>K<sub>p</sub>, K<sub>i</sub>, K<sub>d</sub></b></td><td>proportional, integral, derivative gains</td><td>output/error, ×1/s, ×s</td></tr><tr><td><b>K<sub>p</sub>, K<sub>v</sub>, K<sub>a</sub></b></td><td>position, velocity, acceleration error constants</td><td>—, 1/s, 1/s²</td></tr></tbody></table></div>
+    </section>
+
+    <section class="band">
+      <h2>How the results are checked</h2>
+      <p class="lead">Every number on this site is computed live from the values you enter, so it is worth knowing how those numbers are produced and checked.</p>
+      <div class="verify">
+        ${[
+          ['sigma', 'Models', 'Each transfer function comes from the equations of motion shown on its page. Changing a parameter rebuilds the model; nothing is looked up from a table.'],
+          ['wave', 'Time responses', 'Responses are simulated with a fourth-order Runge–Kutta solver on the state-space form, then checked against the closed-form results: the time constant, peak time, overshoot and the final value theorem.'],
+          ['table', 'Stability', 'The Routh table and the roots of the characteristic equation must agree. The range of stable gains is found from the exact points where the roots cross the jω-axis.'],
+          ['target', 'Known answers', 'Critical gains, steady-state errors and design gains were compared with worked examples whose answers are known, and they match.'],
+          ['knob', 'MATLAB', 'The MATLAB box on each page uses your values, so running it with tf, step, rlocus and stepinfo reproduces the same curves and numbers.'],
+          ['gear', 'Limits', 'All models are linear: they hold for small motions around an operating point. A model without a published reference solution is still waiting for independent checking.'],
+        ].map(([ic, t, d]) => `<div class="wcard">${icon(ic)}<b>${t}</b><span>${d}</span></div>`).join('')}
+      </div>
+    </section>
+
+    <section class="band">
       <h2>The feedback loop</h2>
       <p class="lead">A closed-loop system measures its own output, compares it with what you asked for and acts on the difference. Every page on this site is built from these blocks.</p>
       <div class="card bd"><svg viewBox="0 0 760 210" role="img" aria-label="Feedback loop block diagram">
@@ -189,7 +212,7 @@ function route() {
   const main = $('#main');
   const same = lastPage === page.id, y = scrollY;
   LEARN_KEY = page.id;
-  try { page.render(main, sub); }
+  try { page.render(main, sub); enhancePage(main); }
   catch (e) { main.innerHTML = `<p class="err">This page hit an error: ${esc(e.message)}</p>`; console.error(e); }
   window.scrollTo({ top: same ? y : 0 });
   lastPage = page.id;

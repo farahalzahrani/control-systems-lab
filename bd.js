@@ -55,15 +55,30 @@ function bdLineOnce({ inp, out, items, fbs = [], tops = [] }, extra) {
   const end = x + BDK.L + 46;
   svg += bdW([[prevExit, y], [end, y]]);
   labels.push({ x: end, y: y - 18, t: out, c: 'r' });
+  /* several feedback paths into the same summing point are first added in their own small summing
+     junction, so each signal reaches a junction on its own line */
+  const groups = {};
+  fbs.forEach((f, j) => (groups[f.to] = groups[f.to] || []).push(j));
+  const mr = 10;
   fbs.forEach((f, j) => {
-    const fy = y + BDK.row * (j + 1), fx = pos[f.from], sx = pos[f.to];
+    const fy = y + BDK.row * (j + 1), fx = pos[f.from], sx = pos[f.to], grp = groups[f.to], multi = grp.length > 1;
+    const my = y + BDK.row * (grp[0] + 1); /* row of the small junction */
+    const endPts = !multi ? [[sx, fy], [sx, y + BDK.r]] : j === grp[0] ? [[sx + mr, fy]] : [[sx, fy], [sx, my + mr]];
     svg += bdDot(fx, y);
     if (f.b) {
       const w = f.w || 80, cx = (fx + sx) / 2;
-      svg += bdW([[fx, y], [fx, fy], [cx + w / 2, fy]]) + bdBox(cx, fy, w) + bdW([[cx - w / 2, fy], [sx, fy], [sx, y + BDK.r]]);
+      svg += bdW([[fx, y], [fx, fy], [cx + w / 2, fy]]) + bdBox(cx, fy, w) + bdW([[cx - w / 2, fy]].concat(endPts));
       labels.push({ x: cx, y: fy, t: f.b, c: 'b' });
-    } else svg += bdW([[fx, y], [fx, fy], [sx, fy], [sx, y + BDK.r]]);
-    labels.push({ x: sx - 12, y: y + BDK.r + 12, t: f.s || '-', c: 'sg' });
+    } else svg += bdW([[fx, y], [fx, fy]].concat(endPts));
+    if (!multi) labels.push({ x: sx - 12, y: y + BDK.r + 12, t: f.s || '-', c: 'sg' });
+    else labels.push(j === grp[0] ? { x: sx + mr + 8, y: my - 10, t: '+', c: 'sg' } : { x: sx - mr - 8, y: my + mr + 10, t: '+', c: 'sg' });
+  });
+  Object.entries(groups).forEach(([to, grp]) => {
+    if (grp.length < 2) return;
+    const sx = pos[to], my = y + BDK.row * (grp[0] + 1), d = mr * 0.7;
+    svg += `<circle cx="${sx}" cy="${my}" r="${mr}" class="bdsum2"/><path d="M${sx - d} ${my - d}L${sx + d} ${my + d}M${sx - d} ${my + d}L${sx + d} ${my - d}" class="bdx2"/>`;
+    svg += bdW([[sx, my - mr], [sx, y + BDK.r]]);
+    labels.push({ x: sx - 12, y: y + BDK.r + 12, t: fbs[grp[0]].s || '-', c: 'sg' });
   });
   tops.forEach(t => {
     const sx = pos[t.to], ty = y - 58;

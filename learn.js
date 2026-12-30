@@ -10,8 +10,8 @@ const LEARN = {
     ],
     tries: [
       'Set the damping b close to zero: the mass keeps oscillating almost forever (ζ → 0).',
-      'Raise b until the overshoot disappears: you have reached critical damping, ζ = 1.',
-      'Make the mass four times larger: the oscillation becomes twice as slow, because $\\omega_n \\propto \\dfrac{1}{\\sqrt m}$.',
+      'Raise b slowly: the smallest b with no overshoot is the critical damping $b_c = 2\\sqrt{km}$ (ζ = 1), the fastest response that does not oscillate. Larger b still gives no overshoot, only a slower response.',
+      'Make the mass four times larger: the undamped natural frequency halves, because $\\omega_n \\propto \\dfrac{1}{\\sqrt m}$. The damping ratio ζ also drops, so the response oscillates more.',
     ],
     assume: 'Linear spring (force ∝ stretch), viscous damper (force ∝ velocity), no dry friction, the mass moves along one line only.',
   },
@@ -122,7 +122,7 @@ const LEARN = {
     ],
     tries: [
       'Lower R to a few ohms: the capacitor voltage rings before it settles.',
-      'Raise R until the overshoot disappears (ζ ≥ 1).',
+      'Raise R: the smallest R with no overshoot gives critical damping (ζ = 1); larger R only makes the response slower.',
       'Switch the output to the resistor voltage: it shows the current, which dies out after a step.',
     ],
     assume: 'Ideal R, L and C; ideal voltage source; no load on the output.',

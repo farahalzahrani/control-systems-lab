@@ -48,7 +48,7 @@ function stepMets(sim, tf, inp, amp, unit = '') {
   const si = st ? stepInfo(sim.t, sim.y, yf) : null;
   return metrics([
     ['Final value', st ? fmt(yf) + unit : 'none', st ? '' : 'not stable'],
-    ['Rise time', si && isFinite(si.rise) ? fmt(si.rise, 3) + ' s' : '—'],
+    ['Rise time (10–90%)', si && isFinite(si.rise) ? fmt(si.rise, 3) + ' s' : '—'],
     ['Overshoot', si ? fmt(si.os, 3) + ' %' : '—'],
     ['Settling (2%)', si && isFinite(si.settle) ? fmt(si.settle, 3) + ' s' : '—'],
   ]);
@@ -215,7 +215,7 @@ const MECH = [
     intro: 'A mass on frictionless wheels, held by a spring and a damper to a fixed wall, pushed by a force f(t). Newton’s law gives a second-order equation, and its Laplace transform the transfer function ' + itx('\\dfrac{X(s)}{F(s)}') + '.',
     params: [P_('m', 'Mass m', 'kg', 0.1, 100, 10, true), P_('b', 'Damping b', 'N·s/m', 0, 500, 25), P_('k', 'Stiffness k', 'N/m', 1, 5000, 1000, true)],
     amp: { label: 'Force size', unit: 'N', min: 0.01, max: 1000, value: 10 },
-    hint: 'Set b = 0 for an undamped oscillator; raise b until the overshoot disappears (critical damping).',
+    hint: 'Set b = 0 for an undamped oscillator; critical damping is b<sub>c</sub> = 2√(km), the smallest b with no overshoot.',
     model(v) {
       const { tf, note } = msdModel(v);
       return {
